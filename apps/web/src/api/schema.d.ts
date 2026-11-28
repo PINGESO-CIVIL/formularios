@@ -4,6 +4,142 @@
  */
 
 export interface paths {
+    "/api/formularios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista formularios con filtros y paginación
+         * @description Lista formularios filtrando por estado, categoría o nombre, más recientes primero (RF-FOR-02).
+         */
+        get: operations["listarFormularios"];
+        put?: never;
+        /**
+         * Crea un formulario
+         * @description Crea la definición maestra de un formulario en estado activo, sin versiones (RF-FOR-01).
+         */
+        post: operations["crearFormulario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/formularios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtiene un formulario con su versión vigente
+         * @description Devuelve el formulario y, si existe, su última versión publicada en version_vigente (RF-FOR-02).
+         */
+        get: operations["obtenerFormulario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modifica los metadatos de un formulario
+         * @description Cambia nombre, descripción, categoría o etiquetas. Solo se modifican los campos enviados. Un formulario archivado responde 409 (RF-FOR-03).
+         */
+        patch: operations["actualizarFormulario"];
+        trace?: never;
+    };
+    "/api/formularios/{id}/archivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archiva un formulario
+         * @description Pasa el formulario a archivado: deja de aceptar versiones y respuestas nuevas. No hay borrado físico (RF-FOR-03, RN-FOR-01). Es idempotente.
+         */
+        post: operations["archivarFormulario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/formularios/{id}/versiones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista las versiones de un formulario
+         * @description Lista las versiones del formulario, la más nueva primero (RF-FOR-06).
+         */
+        get: operations["listarVersiones"];
+        put?: never;
+        /**
+         * Crea una versión en borrador
+         * @description Crea el borrador de la próxima versión. Sin cuerpo copia la última versión. Si ya existe un borrador responde 409 (RF-FOR-04, RN-FOR-02).
+         */
+        post: operations["crearVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/formularios/{id}/versiones/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtiene una versión
+         * @description Devuelve una versión con su esquema y esquema_ui, para renderizarla o inspeccionarla (RF-FOR-06).
+         */
+        get: operations["obtenerVersion"];
+        /**
+         * Edita una versión en borrador
+         * @description Reemplaza esquema, esquema_ui y notas de un borrador. Una versión publicada responde 409 (RF-FOR-04, RN-FOR-01).
+         */
+        put: operations["editarVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/formularios/{id}/versiones/{version_id}/publicar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publica una versión en borrador
+         * @description Valida el esquema y deja la versión publicada e inmutable. Publicar una versión ya publicada responde 409 (RF-FOR-05, RN-FOR-01).
+         */
+        post: operations["publicarVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/respuestas": {
         parameters: {
             query?: never;
@@ -127,6 +263,91 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActualizarFormularioInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/ActualizarFormularioInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Nueva categoría */
+            categoria?: string;
+            /** @description Nueva descripción */
+            descripcion?: string;
+            /** @description Reemplaza todas las etiquetas */
+            etiquetas?: string[];
+            /**
+             * @description Nuevo nombre
+             * @example Encuesta de satisfacción 2026
+             */
+            nombre?: string;
+        };
+        CrearFormularioInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/CrearFormularioInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Categoría opcional
+             * @example encuesta
+             */
+            categoria?: string;
+            /**
+             * @description Descripción opcional
+             * @example Evaluación breve de una atención recibida.
+             */
+            descripcion?: string;
+            /**
+             * @description Hasta 20 etiquetas de 40 caracteres como máximo
+             * @example [
+             *       "satisfaccion"
+             *     ]
+             */
+            etiquetas?: string[] | null;
+            /**
+             * @description Nombre visible del formulario
+             * @example Encuesta de satisfacción
+             */
+            nombre: string;
+        };
+        CuerpoCrearVersion: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/CuerpoCrearVersion.json
+             */
+            readonly $schema?: string;
+            /** @description Esquema inicial; si se omite se copia el de la última versión */
+            esquema?: {
+                [key: string]: unknown;
+            };
+            /** @description Esquema de presentación inicial */
+            esquema_ui?: {
+                [key: string]: unknown;
+            };
+            /** @description Notas internas */
+            notas?: string;
+        };
+        EditarVersionInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/EditarVersionInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Esquema JSON Schema 2020-12 completo */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /** @description Esquema de presentación completo; si se omite queda vacío */
+            esquema_ui?: {
+                [key: string]: unknown;
+            };
+            /** @description Notas internas */
+            notas?: string;
+        };
         EnviarRespuestaInputBody: {
             /**
              * Format: uri
@@ -231,6 +452,69 @@ export interface components {
              */
             type?: string;
         };
+        FormularioDTO: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/FormularioDTO.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date-time
+             * @description Fecha de la última modificación (RFC 3339)
+             * @example 2026-11-18T09:00:00Z
+             */
+            actualizado_en: string;
+            /**
+             * @description Categoría libre para agrupar formularios
+             * @example encuesta
+             */
+            categoria: string;
+            /**
+             * Format: date-time
+             * @description Fecha de creación (RFC 3339)
+             * @example 2026-11-18T09:00:00Z
+             */
+            creado_en: string;
+            /**
+             * Format: uuid
+             * @description Claim sub de quien lo creó
+             * @example 99999999-9999-4999-8999-999999999999
+             */
+            creado_por: string;
+            /**
+             * @description Descripción para quien lo administra
+             * @example Evaluación breve de una atención recibida.
+             */
+            descripcion: string;
+            /**
+             * @description Un formulario archivado no admite versiones nuevas ni respuestas
+             * @example activo
+             * @enum {string}
+             */
+            estado: "activo" | "archivado";
+            /**
+             * @description Etiquetas libres para buscar y agrupar
+             * @example [
+             *       "satisfaccion",
+             *       "atencion"
+             *     ]
+             */
+            etiquetas: string[] | null;
+            /**
+             * Format: uuid
+             * @description Identificador del formulario
+             * @example 10000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description Nombre visible del formulario
+             * @example Encuesta de satisfacción
+             */
+            nombre: string;
+            /** @description Última versión publicada; se omite si aún no hay ninguna */
+            version_vigente?: components["schemas"]["VersionVigenteDTO"];
+        };
         GuardarBorradorInputBody: {
             /**
              * Format: uri
@@ -290,6 +574,34 @@ export interface components {
              */
             version_id: string;
         };
+        ListarFormulariosOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/ListarFormulariosOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Desplazamiento aplicado
+             * @example 0
+             */
+            desplazamiento: number;
+            /** @description Formularios de esta página, más recientes primero */
+            elementos: components["schemas"]["FormularioDTO"][] | null;
+            /**
+             * Format: int64
+             * @description Límite aplicado
+             * @example 20
+             */
+            limite: number;
+            /**
+             * Format: int64
+             * @description Cantidad total que cumple los filtros
+             * @example 3
+             */
+            total: number;
+        };
         ListarRespuestasOutputBody: {
             /**
              * Format: uri
@@ -315,6 +627,34 @@ export interface components {
              * Format: int64
              * @description Cantidad total de respuestas coincidentes
              * @example 3
+             */
+            total: number;
+        };
+        ListarVersionesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/ListarVersionesOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Desplazamiento aplicado
+             * @example 0
+             */
+            desplazamiento: number;
+            /** @description Versiones de esta página, la más nueva primero */
+            elementos: components["schemas"]["VersionDTO"][] | null;
+            /**
+             * Format: int64
+             * @description Límite aplicado
+             * @example 20
+             */
+            limite: number;
+            /**
+             * Format: int64
+             * @description Cantidad total que cumple los filtros
+             * @example 2
              */
             total: number;
         };
@@ -392,6 +732,95 @@ export interface components {
              */
             version_id: string;
         };
+        VersionDTO: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/VersionDTO.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date-time
+             * @description Fecha de creación (RFC 3339)
+             * @example 2026-11-18T10:00:00Z
+             */
+            creado_en: string;
+            /**
+             * Format: uuid
+             * @description Claim sub de quien creó el borrador
+             * @example 99999999-9999-4999-8999-999999999999
+             */
+            creado_por: string;
+            /** @description Estructura y validación de los datos en JSON Schema 2020-12 (ver contracts/form-schema.md) */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /** @description Presentación: orden, secciones, widgets y visibilidad (ver contracts/form-schema.md) */
+            esquema_ui: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description Una versión publicada es inmutable
+             * @example publicada
+             * @enum {string}
+             */
+            estado: "borrador" | "publicada";
+            /**
+             * Format: uuid
+             * @description Formulario al que pertenece
+             * @example 10000000-0000-4000-8000-000000000001
+             */
+            formulario_id: string;
+            /**
+             * Format: uuid
+             * @description Identificador de la versión
+             * @example 20000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description Notas internas de la versión
+             * @example Versión inicial.
+             */
+            notas: string;
+            /**
+             * Format: int64
+             * @description Número correlativo y único dentro del formulario
+             * @example 1
+             */
+            numero: number;
+            /**
+             * Format: date-time
+             * @description Fecha de publicación; solo en versiones publicadas
+             * @example 2026-11-18T10:30:00Z
+             */
+            publicada_en?: string;
+            /**
+             * Format: uuid
+             * @description Claim sub de quien publicó; solo en versiones publicadas
+             * @example 99999999-9999-4999-8999-999999999999
+             */
+            publicada_por?: string;
+        };
+        VersionVigenteDTO: {
+            /**
+             * Format: uuid
+             * @description Identificador de la versión
+             * @example 20000000-0000-4000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description Número correlativo de la versión
+             * @example 1
+             */
+            numero: number;
+            /**
+             * Format: date-time
+             * @description Fecha de publicación (RFC 3339)
+             * @example 2026-11-18T10:30:00Z
+             */
+            publicada_en: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -401,6 +830,768 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listarFormularios: {
+        parameters: {
+            query?: {
+                /** @description Filtra por estado */
+                estado?: "activo" | "archivado";
+                /** @description Filtra por categoría exacta */
+                categoria?: string;
+                /** @description Busca en el nombre, sin distinguir mayúsculas */
+                busqueda?: string;
+                /** @description Cantidad máxima de resultados por página */
+                limite?: number;
+                /** @description Cantidad de registros a omitir */
+                desplazamiento?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListarFormulariosOutputBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    crearFormulario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearFormularioInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormularioDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    obtenerFormulario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormularioDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    actualizarFormulario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador del formulario */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarFormularioInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormularioDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    archivarFormulario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormularioDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    listarVersiones: {
+        parameters: {
+            query?: {
+                /** @description Filtra por estado */
+                estado?: "borrador" | "publicada";
+                /** @description Cantidad máxima de resultados por página */
+                limite?: number;
+                /** @description Cantidad de registros a omitir */
+                desplazamiento?: number;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListarVersionesOutputBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    crearVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000002
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CuerpoCrearVersion"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    obtenerVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Identificador de la versión
+                 * @example 20000000-0000-4000-8000-000000000004
+                 */
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    editarVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Identificador de la versión
+                 * @example 20000000-0000-4000-8000-000000000004
+                 */
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarVersionInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description El esquema enviado no es válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorValidacion"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    publicarVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identificador del formulario
+                 * @example 10000000-0000-4000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description Identificador de la versión
+                 * @example 20000000-0000-4000-8000-000000000004
+                 */
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description El esquema del borrador no es válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorValidacion"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listarRespuestas: {
         parameters: {
             query?: {

@@ -89,6 +89,7 @@ func levantarServidor(ctx context.Context) error {
 
 	// Hito 1: datos simulados en memoria; en el Hito 2 se reemplaza por PostgreSQL.
 	servicioRespuestas := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+	servicioFormularios := service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios())
 
 	router := httpadapter.NewRouter(httpadapter.RouterDeps{
 		Readiness:    []httpadapter.ReadinessCheck{{Name: "postgres", Check: pool.Ping}},
@@ -96,6 +97,7 @@ func levantarServidor(ctx context.Context) error {
 		PublicarDocs: cfg.PublicaDocs(),
 		Logger:       logger,
 		Respuestas:   servicioRespuestas,
+		Formularios:  servicioFormularios,
 	})
 
 	srv := &http.Server{
