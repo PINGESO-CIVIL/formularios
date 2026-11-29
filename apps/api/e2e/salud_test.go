@@ -1,7 +1,7 @@
 package e2e
 
 import (
-	api "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/api"
+	api "github.com/PINGESO-CIVIL/formularios/apps/api/internal/api"
 	"github.com/prometheus/client_golang/prometheus"
 	"net/http"
 	"net/http/httptest"

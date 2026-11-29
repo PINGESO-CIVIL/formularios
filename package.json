@@ -1,5 +1,5 @@
 {
-  "name": "ms-formularios",
+  "name": "formularios",
   "private": true,
   "packageManager": "pnpm@10.13.1",
   "engines": {

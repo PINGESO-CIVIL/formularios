@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 const (

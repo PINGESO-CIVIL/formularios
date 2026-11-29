@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	api "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/api"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store/memoria"
+	api "github.com/PINGESO-CIVIL/formularios/apps/api/internal/api"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
 // cliente envuelve un servidor de prueba con el router real y datos simulados en memoria.

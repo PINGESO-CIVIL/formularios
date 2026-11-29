@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 // Identificadores deterministas de formularios y versiones simulados que completan los
