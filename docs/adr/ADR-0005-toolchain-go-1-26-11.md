@@ -1,6 +1,6 @@
 # ADR-0005: Toolchain Go 1.26.11 en lugar de 1.26.5
 
-- Estado: propuesto
+- Estado: aceptado (aprobado por el jefe de proyecto el 2026-11-28, PR #42)
 - Fecha: 2026-11-28
 - Modifica: ADR-0004 (sección "Desviaciones registradas")
 
