@@ -1,4 +1,4 @@
-module github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/web/servidor
+module github.com/PINGESO-CIVIL/formularios/apps/web/servidor
 
 go 1.26.0
 

@@ -22,11 +22,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
-	httpadapter "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/api"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/config"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
-	postgres "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store/memoria"
+	httpadapter "github.com/PINGESO-CIVIL/formularios/apps/api/internal/api"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/config"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
+	postgres "github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
 // nombreServicio identifica al servicio en los logs.

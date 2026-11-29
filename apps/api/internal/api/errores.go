@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 const tipoContenidoProblema = "application/problem+json"

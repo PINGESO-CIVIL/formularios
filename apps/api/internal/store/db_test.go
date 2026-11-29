@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
 )
 
 func TestNewPool_CreatesPoolForValidConfig(t *testing.T) {

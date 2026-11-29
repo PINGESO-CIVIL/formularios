@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store/memoria"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
 func TestRepositorioMemoriaPrecargaDatosGenericosSinNombresDeProductos(t *testing.T) {
