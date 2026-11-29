@@ -33,6 +33,7 @@ type RouterDeps struct {
 	PublicarDocs bool         // true en dev y test: monta /api/docs y /api/openapi
 	Logger       *slog.Logger // si es nil, no se registran las peticiones
 	Respuestas   service.ServicioRespuestas
+	Formularios  service.ServicioFormularios
 }
 
 // NewRouter construye el manejador HTTP completo del servicio, con X-Request-Id y log
@@ -88,6 +89,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	registrar("/readyz", "getReadiness", "Disponibilidad del servicio", map[string]*huma.Response{"200": ok, "503": respuesta("Dependencia no disponible", "application/json", salud)}, readinessHandler(deps.Readiness))
 	registrar("/metrics", "getMetrics", "Métricas de Prometheus", map[string]*huma.Response{"200": respuesta("Métricas", "text/plain", &huma.Schema{Type: "string"})}, promhttp.HandlerFor(deps.Metrics, promhttp.HandlerOpts{}))
 
+	registrarFormularios(api, deps.Formularios)
 	registrarRespuestas(api, deps.Respuestas)
 
 	return r, api
