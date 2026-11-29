@@ -1,11 +1,13 @@
 import { createRoot } from "react-dom/client"
-import { Formularios } from "./features/formularios/Formularios"
+import { AppDesarrollo } from "./app/app-desarrollo"
 import "./styles.css"
+
 async function iniciar() {
-  if (import.meta.env.DEV && import.meta.env.VITE_MOCKS === "true") {
+  if (import.meta.env.VITE_MOCKS === "true") {
     const { worker } = await import("./mocks/browser")
     await worker.start({ onUnhandledRequest: "bypass" })
   }
-  createRoot(document.getElementById("root")!).render(<Formularios />)
+  createRoot(document.getElementById("root")!).render(<AppDesarrollo />)
 }
+
 void iniciar()

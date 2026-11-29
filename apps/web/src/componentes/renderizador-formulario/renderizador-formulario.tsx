@@ -1,0 +1,648 @@
+import { useId, useState, type ComponentType, type FormEvent } from "react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { Controller, type Control, type FieldErrors } from "react-hook-form"
+import type {
+  EsquemaCampoFormulario,
+  RespuestaContrato,
+  VersionFormularioContrato,
+} from "@/api/cliente"
+import {
+  useRenderizadorFormulario,
+  type CampoResuelto,
+  type SeccionResuelta,
+} from "./use-renderizador-formulario"
+
+export interface ClasesRenderizador {
+  contenedor?: string
+  encabezado?: string
+  seccion?: string
+  campo?: string
+  etiqueta?: string
+  control?: string
+  ayuda?: string
+  error?: string
+  boton?: string
+  estado?: string
+}
+
+export interface TextosRenderizador {
+  cargando?: string
+  errorCarga?: string
+  reintentar?: string
+  enviar?: string
+  enviando?: string
+  envioExitoso?: string
+  seleccionarOpcion?: string
+  campoObligatorio?: string
+  versionEtiqueta?: string
+}
+
+export interface PropsWidgetCampo {
+  id: string
+  nombre: string
+  etiqueta: string
+  descripcion?: string
+  placeholder?: string
+  obligatorio: boolean
+  esquema: EsquemaCampoFormulario
+  valor: unknown
+  error?: string
+  onChange: (valor: unknown) => void
+  onBlur: () => void
+  clases?: ClasesRenderizador
+  textos: Required<TextosRenderizador>
+}
+
+export type RegistroWidgets = Record<string, ComponentType<PropsWidgetCampo>>
+
+export interface PropsRenderizadorFormulario {
+  /** URL base de la API de formularios (vacío para usar el mismo origen vía proxy). */
+  urlBase: string
+  /** Identificador UUID de la versión publicada a renderizar. */
+  versionId: string
+  /** Identificador del usuario autenticado entregado por contexto (DAS §3). */
+  usuarioId?: string
+  /** Permisos del usuario autenticado entregados por contexto (DAS §3). */
+  permisos?: string[]
+  /** Clase CSS adicional para el contenedor raíz del microcomponente. */
+  className?: string
+  /** Clases CSS opcionales por parte del componente. */
+  clases?: ClasesRenderizador
+  /** Registro extensible de widgets por tipo de campo o nombre de widget en `esquema_ui`. */
+  widgets?: RegistroWidgets
+  /** Textos visibles reemplazables por props (por defecto en español). */
+  textos?: TextosRenderizador
+  /** Callback opcional ejecutado al completar el envío. */
+  alEnviar?: (datos: Record<string, unknown>, respuesta: RespuestaContrato) => void
+}
+
+const TEXTOS_DEFECTO: Required<TextosRenderizador> = {
+  cargando: "Cargando formulario...",
+  errorCarga: "No se pudo cargar el formulario.",
+  reintentar: "Reintentar",
+  enviar: "Enviar respuesta",
+  enviando: "Enviando...",
+  envioExitoso: "Respuesta registrada correctamente.",
+  seleccionarOpcion: "Selecciona una opción",
+  campoObligatorio: "Este campo es obligatorio.",
+  versionEtiqueta: "Versión",
+}
+
+function unirClases(...partes: Array<string | undefined>): string {
+  return partes.filter(Boolean).join(" ")
+}
+
+function idsDescripcionCampo(
+  id: string,
+  tieneDescripcion: boolean,
+  tieneError: boolean,
+): string | undefined {
+  const ids: string[] = []
+  if (tieneDescripcion) {
+    ids.push(`${id}-ayuda`)
+  }
+  if (tieneError) {
+    ids.push(`${id}-error`)
+  }
+  return ids.length > 0 ? ids.join(" ") : undefined
+}
+
+const CLASE_CONTROL_BASE =
+  "w-full rounded-formularios border border-borde bg-fondo px-3 py-2 text-texto " +
+  "placeholder:text-texto-suave focus-visible:outline-2 focus-visible:outline-offset-1 " +
+  "focus-visible:outline-primario"
+
+function WidgetTexto({
+  id,
+  nombre,
+  descripcion,
+  placeholder,
+  obligatorio,
+  esquema,
+  valor,
+  error,
+  onChange,
+  onBlur,
+  clases,
+}: PropsWidgetCampo) {
+  const valorCadena = typeof valor === "string" ? valor : ""
+  const descritoPor = idsDescripcionCampo(id, Boolean(descripcion), Boolean(error))
+  const usarAreaTexto = (esquema.maxLength ?? 0) > 200
+
+  if (usarAreaTexto) {
+    return (
+      <textarea
+        id={id}
+        name={nombre}
+        rows={3}
+        value={valorCadena}
+        placeholder={placeholder}
+        required={obligatorio}
+        minLength={esquema.minLength}
+        maxLength={esquema.maxLength}
+        aria-invalid={Boolean(error)}
+        aria-describedby={descritoPor}
+        onBlur={onBlur}
+        onChange={(evento) => onChange(evento.target.value)}
+        className={unirClases(CLASE_CONTROL_BASE, clases?.control)}
+      />
+    )
+  }
+
+  return (
+    <input
+      id={id}
+      name={nombre}
+      type={esquema.format === "email" ? "email" : "text"}
+      value={valorCadena}
+      placeholder={placeholder}
+      required={obligatorio}
+      minLength={esquema.minLength}
+      maxLength={esquema.maxLength}
+      aria-invalid={Boolean(error)}
+      aria-describedby={descritoPor}
+      onBlur={onBlur}
+      onChange={(evento) => onChange(evento.target.value)}
+      className={unirClases(CLASE_CONTROL_BASE, clases?.control)}
+    />
+  )
+}
+
+function WidgetNumero({
+  id,
+  nombre,
+  descripcion,
+  placeholder,
+  obligatorio,
+  esquema,
+  valor,
+  error,
+  onChange,
+  onBlur,
+  clases,
+}: PropsWidgetCampo) {
+  const valorTexto =
+    typeof valor === "number" || typeof valor === "string" ? String(valor) : ""
+  const descritoPor = idsDescripcionCampo(id, Boolean(descripcion), Boolean(error))
+
+  return (
+    <input
+      id={id}
+      name={nombre}
+      type="number"
+      step={esquema.type === "integer" ? 1 : "any"}
+      min={esquema.minimum}
+      max={esquema.maximum}
+      value={valorTexto}
+      placeholder={placeholder}
+      required={obligatorio}
+      aria-invalid={Boolean(error)}
+      aria-describedby={descritoPor}
+      onBlur={onBlur}
+      onChange={(evento) => onChange(evento.target.value)}
+      className={unirClases(CLASE_CONTROL_BASE, clases?.control)}
+    />
+  )
+}
+
+function WidgetFecha({
+  id,
+  nombre,
+  descripcion,
+  obligatorio,
+  valor,
+  error,
+  onChange,
+  onBlur,
+  clases,
+}: PropsWidgetCampo) {
+  const valorCadena = typeof valor === "string" ? valor : ""
+  const descritoPor = idsDescripcionCampo(id, Boolean(descripcion), Boolean(error))
+
+  return (
+    <input
+      id={id}
+      name={nombre}
+      type="date"
+      value={valorCadena}
+      required={obligatorio}
+      aria-invalid={Boolean(error)}
+      aria-describedby={descritoPor}
+      onBlur={onBlur}
+      onChange={(evento) => onChange(evento.target.value)}
+      className={unirClases(CLASE_CONTROL_BASE, clases?.control)}
+    />
+  )
+}
+
+function WidgetSeleccion({
+  id,
+  nombre,
+  descripcion,
+  obligatorio,
+  esquema,
+  valor,
+  error,
+  onChange,
+  onBlur,
+  clases,
+  textos,
+}: PropsWidgetCampo) {
+  const valorCadena = typeof valor === "string" ? valor : ""
+  const descritoPor = idsDescripcionCampo(id, Boolean(descripcion), Boolean(error))
+  const opciones = esquema.enum ?? []
+
+  return (
+    <select
+      id={id}
+      name={nombre}
+      value={valorCadena}
+      required={obligatorio}
+      aria-invalid={Boolean(error)}
+      aria-describedby={descritoPor}
+      onBlur={onBlur}
+      onChange={(evento) => onChange(evento.target.value)}
+      className={unirClases(CLASE_CONTROL_BASE, clases?.control)}
+    >
+      <option value="">{textos.seleccionarOpcion}</option>
+      {opciones.map((opcion) => (
+        <option key={opcion} value={opcion}>
+          {opcion}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function WidgetBooleano({
+  id,
+  nombre,
+  etiqueta,
+  descripcion,
+  obligatorio,
+  valor,
+  error,
+  onChange,
+  onBlur,
+  clases,
+}: PropsWidgetCampo) {
+  const marcado = Boolean(valor)
+  const descritoPor = idsDescripcionCampo(id, Boolean(descripcion), Boolean(error))
+
+  return (
+    <label
+      htmlFor={id}
+      className={unirClases(
+        "flex cursor-pointer items-center gap-2 text-sm font-medium text-texto",
+        clases?.etiqueta,
+      )}
+    >
+      <input
+        id={id}
+        name={nombre}
+        type="checkbox"
+        checked={marcado}
+        required={obligatorio}
+        aria-invalid={Boolean(error)}
+        aria-describedby={descritoPor}
+        onBlur={onBlur}
+        onChange={(evento) => onChange(evento.target.checked)}
+        className="h-4 w-4 rounded-formularios border border-borde accent-primario focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+      />
+      <span>
+        {etiqueta}
+        {obligatorio ? (
+          <span aria-hidden="true" className="ml-1 text-error">
+            *
+          </span>
+        ) : null}
+      </span>
+    </label>
+  )
+}
+
+const WIDGETS_BASICOS: RegistroWidgets = {
+  texto: WidgetTexto,
+  textarea: WidgetTexto,
+  numero: WidgetNumero,
+  fecha: WidgetFecha,
+  seleccion: WidgetSeleccion,
+  booleano: WidgetBooleano,
+}
+
+export interface PropsVistaRenderizador {
+  version: VersionFormularioContrato
+  secciones: SeccionResuelta[]
+  control?: Control<Record<string, unknown>>
+  valoresEstaticos?: Record<string, unknown>
+  errores?: FieldErrors<Record<string, unknown>>
+  enviando?: boolean
+  errorEnvio?: string
+  respuestaEnviada?: RespuestaContrato
+  manejarEnvio?: (evento: FormEvent<HTMLFormElement>) => void
+  className?: string
+  clases?: ClasesRenderizador
+  widgets?: RegistroWidgets
+  textos?: TextosRenderizador
+}
+
+/**
+ * Vista presentacional pura del renderizador de formularios (sin `fetch` ni estado global).
+ * Exportada para facilitar pruebas deterministas de renderizado y personalización visual.
+ */
+export function VistaRenderizadorFormulario({
+  version,
+  secciones,
+  control,
+  valoresEstaticos,
+  errores,
+  enviando = false,
+  errorEnvio,
+  respuestaEnviada,
+  manejarEnvio,
+  className,
+  clases,
+  widgets,
+  textos: textosParciales,
+}: PropsVistaRenderizador) {
+  const prefijoId = useId()
+  const textos: Required<TextosRenderizador> = { ...TEXTOS_DEFECTO, ...textosParciales }
+  const registroWidgets: RegistroWidgets = { ...WIDGETS_BASICOS, ...widgets }
+
+  const tituloFormulario =
+    version.nombre_formulario ?? version.esquema.title ?? "Formulario"
+  const descripcionFormulario =
+    version.descripcion_formulario ?? version.esquema.description
+
+  const renderizarCampo = (campo: CampoResuelto) => {
+    const idCampo = `${prefijoId}-${campo.nombre}`
+    const Widget =
+      registroWidgets[campo.widget] ??
+      registroWidgets[campo.tipo] ??
+      WIDGETS_BASICOS.texto
+    const mensajeError = errores?.[campo.nombre]?.message
+    const textoError = typeof mensajeError === "string" ? mensajeError : undefined
+    const esBooleano = campo.tipo === "booleano" && !widgets?.[campo.widget]
+
+    const renderizarControl = (
+      valor: unknown,
+      onChange: (nuevoValor: unknown) => void,
+      onBlur: () => void,
+    ) => (
+      <div
+        key={campo.nombre}
+        className={unirClases("flex flex-col gap-1.5", clases?.campo)}
+      >
+        {!esBooleano ? (
+          <label
+            htmlFor={idCampo}
+            className={unirClases("text-sm font-medium text-texto", clases?.etiqueta)}
+          >
+            {campo.etiqueta}
+            {campo.obligatorio ? (
+              <span aria-hidden="true" className="ml-1 text-error">
+                *
+              </span>
+            ) : null}
+          </label>
+        ) : null}
+
+        <Widget
+          id={idCampo}
+          nombre={campo.nombre}
+          etiqueta={campo.etiqueta}
+          descripcion={campo.descripcion}
+          placeholder={campo.placeholder}
+          obligatorio={campo.obligatorio}
+          esquema={campo.esquema}
+          valor={valor}
+          error={textoError}
+          onChange={onChange}
+          onBlur={onBlur}
+          clases={clases}
+          textos={textos}
+        />
+
+        {campo.descripcion ? (
+          <p
+            id={`${idCampo}-ayuda`}
+            className={unirClases("text-xs text-texto-suave", clases?.ayuda)}
+          >
+            {campo.descripcion}
+          </p>
+        ) : null}
+
+        {textoError ? (
+          <p
+            id={`${idCampo}-error`}
+            role="alert"
+            className={unirClases("text-xs font-medium text-error", clases?.error)}
+          >
+            {textoError}
+          </p>
+        ) : null}
+      </div>
+    )
+
+    if (!control) {
+      return renderizarControl(
+        valoresEstaticos?.[campo.nombre] ?? (campo.tipo === "booleano" ? false : ""),
+        () => {},
+        () => {},
+      )
+    }
+
+    return (
+      <Controller
+        key={campo.nombre}
+        control={control}
+        name={campo.nombre}
+        rules={{
+          required: campo.obligatorio ? textos.campoObligatorio : false,
+        }}
+        render={({ field }) =>
+          renderizarControl(field.value, field.onChange, field.onBlur)
+        }
+      />
+    )
+  }
+
+  return (
+    <section
+      className={unirClases(
+        "rounded-formularios border border-borde bg-fondo p-6 font-formularios text-texto shadow-xs",
+        className,
+        clases?.contenedor,
+      )}
+    >
+      <header
+        className={unirClases("mb-6 border-b border-borde pb-4", clases?.encabezado)}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xl font-semibold text-texto">{tituloFormulario}</h2>
+          <span className="rounded-formularios bg-superficie px-2.5 py-0.5 text-xs font-medium text-texto-suave">
+            {textos.versionEtiqueta} {version.numero}
+          </span>
+        </div>
+        {descripcionFormulario ? (
+          <p className="mt-1 text-sm text-texto-suave">{descripcionFormulario}</p>
+        ) : null}
+      </header>
+
+      <form onSubmit={manejarEnvio} className="flex flex-col gap-6" noValidate>
+        {secciones.map((seccion, indice) => (
+          <fieldset
+            key={seccion.titulo ?? `seccion-${indice}`}
+            className={unirClases(
+              "flex flex-col gap-4 rounded-formularios border border-borde bg-superficie p-4",
+              clases?.seccion,
+            )}
+          >
+            {seccion.titulo ? (
+              <legend className="px-1 text-sm font-semibold text-texto">
+                {seccion.titulo}
+              </legend>
+            ) : null}
+            {seccion.descripcion ? (
+              <p className="text-xs text-texto-suave">{seccion.descripcion}</p>
+            ) : null}
+            {seccion.campos.map(renderizarCampo)}
+          </fieldset>
+        ))}
+
+        {errorEnvio ? (
+          <p
+            role="alert"
+            className={unirClases(
+              "rounded-formularios border border-error bg-superficie px-3 py-2 text-sm text-error",
+              clases?.error,
+            )}
+          >
+            {errorEnvio}
+          </p>
+        ) : null}
+
+        {respuestaEnviada ? (
+          <p
+            role="status"
+            className={unirClases(
+              "rounded-formularios border border-exito bg-superficie px-3 py-2 text-sm text-exito",
+              clases?.estado,
+            )}
+          >
+            {textos.envioExitoso} (ID: {respuestaEnviada.id})
+          </p>
+        ) : null}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={enviando}
+            className={unirClases(
+              "cursor-pointer rounded-formularios bg-primario px-4 py-2 text-sm font-medium text-primario-contraste transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-60",
+              clases?.boton,
+            )}
+          >
+            {enviando ? textos.enviando : textos.enviar}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function RenderizadorFormularioInterno({
+  urlBase,
+  versionId,
+  className,
+  clases,
+  widgets,
+  textos: textosParciales,
+  alEnviar,
+}: PropsRenderizadorFormulario) {
+  const textos: Required<TextosRenderizador> = { ...TEXTOS_DEFECTO, ...textosParciales }
+  const estado = useRenderizadorFormulario({ urlBase, versionId, alEnviar })
+
+  if (estado.cargando) {
+    return (
+      <div
+        role="status"
+        className={unirClases(
+          "rounded-formularios border border-borde bg-superficie p-6 font-formularios text-sm text-texto-suave",
+          className,
+          clases?.estado,
+        )}
+      >
+        {textos.cargando}
+      </div>
+    )
+  }
+
+  if (estado.errorCarga || !estado.version) {
+    return (
+      <div
+        role="alert"
+        className={unirClases(
+          "flex flex-col gap-3 rounded-formularios border border-error bg-superficie p-6 font-formularios text-sm text-error",
+          className,
+          clases?.error,
+        )}
+      >
+        <p>{estado.errorCarga ?? textos.errorCarga}</p>
+        <div>
+          <button
+            type="button"
+            onClick={estado.reintentar}
+            className={unirClases(
+              "cursor-pointer rounded-formularios bg-primario px-3 py-1.5 text-xs font-medium text-primario-contraste",
+              clases?.boton,
+            )}
+          >
+            {textos.reintentar}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <VistaRenderizadorFormulario
+      version={estado.version}
+      secciones={estado.secciones}
+      control={estado.control}
+      errores={estado.errores}
+      enviando={estado.enviando}
+      errorEnvio={estado.errorEnvio}
+      respuestaEnviada={estado.respuestaEnviada}
+      manejarEnvio={estado.manejarEnvio}
+      className={className}
+      clases={clases}
+      widgets={widgets}
+      textos={textos}
+    />
+  )
+}
+
+/**
+ * Microcomponente autocontenido de renderizado dinámico de formularios (DAS §3).
+ * No depende de un layout, ruta ni estado global: provee su propio QueryClient interno
+ * y recibe por props la URL base de la API y el identificador de versión.
+ */
+export function RenderizadorFormulario(props: PropsRenderizadorFormulario) {
+  const [clienteQuery] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            refetchOnWindowFocus: false,
+          },
+        },
+      }),
+  )
+
+  return (
+    <QueryClientProvider client={clienteQuery}>
+      <RenderizadorFormularioInterno {...props} />
+    </QueryClientProvider>
+  )
+}
