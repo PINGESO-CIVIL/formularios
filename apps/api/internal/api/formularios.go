@@ -22,11 +22,13 @@ const (
 // FormularioDTO representa un formulario en el contrato HTTP.
 type FormularioDTO struct {
 	ID             string             `json:"id" format:"uuid" example:"10000000-0000-4000-8000-000000000001" doc:"Identificador del formulario"`
+	Codigo         string             `json:"codigo,omitempty" example:"encuesta-satisfaccion" doc:"Identificador estable elegido por el producto; se omite si no tiene"`
 	Nombre         string             `json:"nombre" example:"Encuesta de satisfacción" doc:"Nombre visible del formulario"`
 	Descripcion    string             `json:"descripcion" example:"Evaluación breve de una atención recibida." doc:"Descripción para quien lo administra"`
 	Categoria      string             `json:"categoria" example:"encuesta" doc:"Categoría libre para agrupar formularios"`
 	Etiquetas      []string           `json:"etiquetas" example:"[\"satisfaccion\",\"atencion\"]" doc:"Etiquetas libres para buscar y agrupar"`
 	Estado         string             `json:"estado" enum:"activo,archivado" example:"activo" doc:"Un formulario archivado no admite versiones nuevas ni respuestas"`
+	RespuestaUnica bool               `json:"respuesta_unica" example:"false" doc:"Si es true, cada usuario tiene como máximo una respuesta por sujeto; si es false, puede enviar varias"`
 	CreadoPor      string             `json:"creado_por" format:"uuid" example:"99999999-9999-4999-8999-999999999999" doc:"Claim sub de quien lo creó"`
 	CreadoEn       time.Time          `json:"creado_en" example:"2026-11-18T09:00:00Z" doc:"Fecha de creación (RFC 3339)"`
 	ActualizadoEn  time.Time          `json:"actualizado_en" example:"2026-11-18T09:00:00Z" doc:"Fecha de la última modificación (RFC 3339)"`
@@ -58,10 +60,12 @@ type VersionDTO struct {
 // CrearFormularioInput define la entrada de POST /api/formularios (RF-FOR-01).
 type CrearFormularioInput struct {
 	Body struct {
-		Nombre      string   `json:"nombre" minLength:"1" maxLength:"120" example:"Encuesta de satisfacción" doc:"Nombre visible del formulario"`
-		Descripcion string   `json:"descripcion,omitempty" maxLength:"1000" example:"Evaluación breve de una atención recibida." doc:"Descripción opcional"`
-		Categoria   string   `json:"categoria,omitempty" maxLength:"60" example:"encuesta" doc:"Categoría opcional"`
-		Etiquetas   []string `json:"etiquetas,omitempty" maxItems:"20" example:"[\"satisfaccion\"]" doc:"Hasta 20 etiquetas de 40 caracteres como máximo"`
+		Codigo         string   `json:"codigo,omitempty" maxLength:"80" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$" example:"encuesta-satisfaccion" doc:"Identificador estable y único elegido por el producto, en minúsculas y guiones. No cambia después de creado"`
+		Nombre         string   `json:"nombre" minLength:"1" maxLength:"120" example:"Encuesta de satisfacción" doc:"Nombre visible del formulario"`
+		Descripcion    string   `json:"descripcion,omitempty" maxLength:"1000" example:"Evaluación breve de una atención recibida." doc:"Descripción opcional"`
+		Categoria      string   `json:"categoria,omitempty" maxLength:"60" example:"encuesta" doc:"Categoría opcional"`
+		Etiquetas      []string `json:"etiquetas,omitempty" maxItems:"20" example:"[\"satisfaccion\"]" doc:"Hasta 20 etiquetas de 40 caracteres como máximo"`
+		RespuestaUnica bool     `json:"respuesta_unica,omitempty" doc:"Si es true, cada usuario puede tener una sola respuesta por sujeto. Por defecto false: se aceptan varias"`
 	}
 }
 
@@ -74,6 +78,8 @@ type ActualizarFormularioInput struct {
 		Descripcion *string   `json:"descripcion,omitempty" maxLength:"1000" doc:"Nueva descripción"`
 		Categoria   *string   `json:"categoria,omitempty" maxLength:"60" doc:"Nueva categoría"`
 		Etiquetas   *[]string `json:"etiquetas,omitempty" maxItems:"20" doc:"Reemplaza todas las etiquetas"`
+		// RespuestaUnica no tiene efecto sobre las respuestas ya iniciadas.
+		RespuestaUnica *bool `json:"respuesta_unica,omitempty" doc:"Cambia la regla de una o varias respuestas por sujeto para las respuestas que se inicien desde ahora"`
 	}
 }
 
@@ -81,6 +87,7 @@ type ActualizarFormularioInput struct {
 type ListarFormulariosInput struct {
 	Estado         string `query:"estado" enum:"activo,archivado" doc:"Filtra por estado"`
 	Categoria      string `query:"categoria" maxLength:"60" doc:"Filtra por categoría exacta"`
+	Codigo         string `query:"codigo" maxLength:"80" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$" doc:"Filtra por código exacto"`
 	Busqueda       string `query:"busqueda" maxLength:"120" doc:"Busca en el nombre, sin distinguir mayúsculas"`
 	Limite         int    `query:"limite" minimum:"1" maximum:"100" default:"20" doc:"Cantidad máxima de resultados por página"`
 	Desplazamiento int    `query:"desplazamiento" minimum:"0" maximum:"10000" default:"0" doc:"Cantidad de registros a omitir"`
@@ -184,8 +191,9 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Errors:        errListado,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *CrearFormularioInput) (*FormularioOutput, error) {
 		f, err := svc.CrearFormulario(ctx, service.CrearFormularioEntrada{
-			Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
+			Codigo: in.Body.Codigo, Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
 			Categoria: in.Body.Categoria, Etiquetas: in.Body.Etiquetas,
+			RespuestaUnica: in.Body.RespuestaUnica, ActorID: actorDe(ctx),
 		})
 		return salidaFormulario(f, err)
 	}))
@@ -200,8 +208,9 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Errors:      errListado,
 	}, permisoAutenticado), disponible(svc, func(ctx context.Context, in *ListarFormulariosInput) (*ListarFormulariosOutput, error) {
 		pagina, err := svc.ListarFormularios(ctx, service.FiltroFormularios{
-			Estado: service.EstadoFormulario(in.Estado), Categoria: in.Categoria, Busqueda: in.Busqueda,
-			Limite: in.Limite, Desplazamiento: in.Desplazamiento,
+			Estado: service.EstadoFormulario(in.Estado), Categoria: in.Categoria, Codigo: in.Codigo,
+			Busqueda: in.Busqueda,
+			Limite:   in.Limite, Desplazamiento: in.Desplazamiento,
 		})
 		if err != nil {
 			return nil, traducirErrorFormularios(err)
@@ -239,6 +248,7 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		return salidaFormulario(svc.ActualizarFormulario(ctx, service.ActualizarFormularioEntrada{
 			ID: in.ID, Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
 			Categoria: in.Body.Categoria, Etiquetas: in.Body.Etiquetas,
+			RespuestaUnica: in.Body.RespuestaUnica, ActorID: actorDe(ctx),
 		}))
 	}))
 
@@ -251,7 +261,7 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagFormularios},
 		Errors:      errConsulta,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *FormularioIDInput) (*FormularioOutput, error) {
-		return salidaFormulario(svc.ArchivarFormulario(ctx, in.ID, ""))
+		return salidaFormulario(svc.ArchivarFormulario(ctx, in.ID, actorDe(ctx)))
 	}))
 
 	huma.Register(api, conPermiso(huma.Operation{
@@ -265,7 +275,7 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		MaxBodyBytes:  maxBytesVersion,
 		Errors:        errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *CrearVersionInput) (*VersionOutput, error) {
-		entrada := service.CrearVersionEntrada{FormularioID: in.ID}
+		entrada := service.CrearVersionEntrada{FormularioID: in.ID, ActorID: actorDe(ctx)}
 		if in.Body != nil {
 			entrada.Esquema, entrada.EsquemaUI, entrada.Notas = in.Body.Esquema, in.Body.EsquemaUI, in.Body.Notas
 		}
@@ -322,6 +332,7 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		return salidaVersion(svc.EditarVersion(ctx, service.EditarVersionEntrada{
 			FormularioID: in.ID, VersionID: in.VersionID,
 			Esquema: in.Body.Esquema, EsquemaUI: in.Body.EsquemaUI, Notas: in.Body.Notas,
+			ActorID: actorDe(ctx),
 		}))
 	}))
 
@@ -334,13 +345,20 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagVersiones},
 		Errors:      errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *VersionIDInput) (*VersionOutput, error) {
-		return salidaVersion(svc.PublicarVersion(ctx, in.ID, in.VersionID, ""))
+		return salidaVersion(svc.PublicarVersion(ctx, in.ID, in.VersionID, actorDe(ctx)))
 	}))
 
 	documentar422(api, http.MethodPut, "/api/formularios/{id}/versiones/{version_id}",
 		"El esquema enviado no es válido", ejemplosEsquemaInvalido())
 	documentar422(api, http.MethodPost, "/api/formularios/{id}/versiones/{version_id}/publicar",
 		"El esquema del borrador no es válido", ejemplosEsquemaInvalido())
+}
+
+// actorDe devuelve el sub del usuario autenticado, o "" mientras no haya validación JWT
+// (en ese caso el service usa el actor simulado del Hito 1).
+func actorDe(ctx context.Context) string {
+	identidad, _ := IdentidadDesdeContexto(ctx)
+	return identidad.UsuarioID
 }
 
 func salidaFormulario(f service.Formulario, err error) (*FormularioOutput, error) {
@@ -373,6 +391,8 @@ func traducirErrorFormularios(err error) error {
 		return huma.Error409Conflict("Otra solicitud creó una versión al mismo tiempo; vuelva a intentarlo.")
 	case errors.Is(err, service.ErrFormularioArchivado):
 		return huma.Error409Conflict("El formulario está archivado y no admite cambios.")
+	case errors.Is(err, service.ErrCodigoDuplicado):
+		return huma.Error409Conflict("Ya existe un formulario con ese código.")
 	default:
 		return traducirErrorServicio(err)
 	}
@@ -380,9 +400,10 @@ func traducirErrorFormularios(err error) error {
 
 func aFormularioDTO(f service.Formulario) FormularioDTO {
 	dto := FormularioDTO{
-		ID: f.ID, Nombre: f.Nombre, Descripcion: f.Descripcion, Categoria: f.Categoria,
-		Etiquetas: f.Etiquetas, Estado: string(f.Estado), CreadoPor: f.CreadoPor,
-		CreadoEn: f.CreadoEn, ActualizadoEn: f.ActualizadoEn,
+		ID: f.ID, Codigo: f.Codigo, Nombre: f.Nombre, Descripcion: f.Descripcion, Categoria: f.Categoria,
+		Etiquetas: f.Etiquetas, Estado: string(f.Estado), RespuestaUnica: f.RespuestaUnica,
+		CreadoPor: f.CreadoPor,
+		CreadoEn:  f.CreadoEn, ActualizadoEn: f.ActualizadoEn,
 	}
 	if dto.Etiquetas == nil {
 		dto.Etiquetas = []string{}

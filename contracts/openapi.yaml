@@ -31,6 +31,9 @@ components:
           maxLength: 120
           minLength: 1
           type: string
+        respuesta_unica:
+          description: Cambia la regla de una o varias respuestas por sujeto para las respuestas que se inicien desde ahora
+          type: boolean
       type: object
     CrearFormularioInputBody:
       additionalProperties: false
@@ -47,6 +50,13 @@ components:
           examples:
             - encuesta
           maxLength: 60
+          type: string
+        codigo:
+          description: Identificador estable y único elegido por el producto, en minúsculas y guiones. No cambia después de creado
+          examples:
+            - encuesta-satisfaccion
+          maxLength: 80
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
           type: string
         descripcion:
           description: Descripción opcional
@@ -71,6 +81,9 @@ components:
           maxLength: 120
           minLength: 1
           type: string
+        respuesta_unica:
+          description: "Si es true, cada usuario puede tener una sola respuesta por sujeto. Por defecto false: se aceptan varias"
+          type: boolean
       required:
         - nombre
       type: object
@@ -278,6 +291,11 @@ components:
           examples:
             - encuesta
           type: string
+        codigo:
+          description: Identificador estable elegido por el producto; se omite si no tiene
+          examples:
+            - encuesta-satisfaccion
+          type: string
         creado_en:
           description: Fecha de creación (RFC 3339)
           examples:
@@ -324,6 +342,11 @@ components:
           examples:
             - Encuesta de satisfacción
           type: string
+        respuesta_unica:
+          description: Si es true, cada usuario tiene como máximo una respuesta por sujeto; si es false, puede enviar varias
+          examples:
+            - false
+          type: boolean
         version_vigente:
           $ref: "#/components/schemas/VersionVigenteDTO"
           description: Última versión publicada; se omite si aún no hay ninguna
@@ -334,6 +357,7 @@ components:
         - categoria
         - etiquetas
         - estado
+        - respuesta_unica
         - creado_por
         - creado_en
         - actualizado_en
@@ -777,6 +801,15 @@ paths:
           schema:
             description: Filtra por categoría exacta
             maxLength: 60
+            type: string
+        - description: Filtra por código exacto
+          explode: false
+          in: query
+          name: codigo
+          schema:
+            description: Filtra por código exacto
+            maxLength: 80
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
             type: string
         - description: Busca en el nombre, sin distinguir mayúsculas
           explode: false

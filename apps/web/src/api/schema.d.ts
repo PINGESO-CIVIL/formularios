@@ -281,6 +281,8 @@ export interface components {
              * @example Encuesta de satisfacción 2026
              */
             nombre?: string;
+            /** @description Cambia la regla de una o varias respuestas por sujeto para las respuestas que se inicien desde ahora */
+            respuesta_unica?: boolean;
         };
         CrearFormularioInputBody: {
             /**
@@ -294,6 +296,11 @@ export interface components {
              * @example encuesta
              */
             categoria?: string;
+            /**
+             * @description Identificador estable y único elegido por el producto, en minúsculas y guiones. No cambia después de creado
+             * @example encuesta-satisfaccion
+             */
+            codigo?: string;
             /**
              * @description Descripción opcional
              * @example Evaluación breve de una atención recibida.
@@ -311,6 +318,8 @@ export interface components {
              * @example Encuesta de satisfacción
              */
             nombre: string;
+            /** @description Si es true, cada usuario puede tener una sola respuesta por sujeto. Por defecto false: se aceptan varias */
+            respuesta_unica?: boolean;
         };
         CuerpoCrearVersion: {
             /**
@@ -471,6 +480,11 @@ export interface components {
              */
             categoria: string;
             /**
+             * @description Identificador estable elegido por el producto; se omite si no tiene
+             * @example encuesta-satisfaccion
+             */
+            codigo?: string;
+            /**
              * Format: date-time
              * @description Fecha de creación (RFC 3339)
              * @example 2026-11-18T09:00:00Z
@@ -512,6 +526,11 @@ export interface components {
              * @example Encuesta de satisfacción
              */
             nombre: string;
+            /**
+             * @description Si es true, cada usuario tiene como máximo una respuesta por sujeto; si es false, puede enviar varias
+             * @example false
+             */
+            respuesta_unica: boolean;
             /** @description Última versión publicada; se omite si aún no hay ninguna */
             version_vigente?: components["schemas"]["VersionVigenteDTO"];
         };
@@ -837,6 +856,8 @@ export interface operations {
                 estado?: "activo" | "archivado";
                 /** @description Filtra por categoría exacta */
                 categoria?: string;
+                /** @description Filtra por código exacto */
+                codigo?: string;
                 /** @description Busca en el nombre, sin distinguir mayúsculas */
                 busqueda?: string;
                 /** @description Cantidad máxima de resultados por página */
