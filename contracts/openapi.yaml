@@ -750,7 +750,7 @@ info:
   description: |-
     Servicio de formularios de la LPS (PT4): definición de formularios dinámicos, versiones publicadas y recolección de respuestas.
 
-    Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). Sin token válido se responde 401; con token pero sin permiso, 403. Los errores siguen RFC 9457 (`application/problem+json`).
+    Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). Para leer respuestas propias basta el permiso principal, mientras que el permiso alternativo autoriza a leer las de cualquier usuario. La validación de JWT y los rechazos 401/403 se implementan en el Hito 2. Los errores siguen RFC 9457 (`application/problem+json`).
   title: ms-formularios
   version: 0.1.0
 openapi: 3.1.0
