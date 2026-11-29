@@ -55,7 +55,8 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	cfg.Info.Description = "Servicio de formularios de la LPS (PT4): definición de formularios " +
 		"dinámicos, versiones publicadas y recolección de respuestas.\n\n" +
 		"Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). " +
-		"Sin token válido se responde 401; con token pero sin permiso, 403. " +
+		"Para leer respuestas propias basta el permiso principal, mientras que el permiso alternativo autoriza a leer las de cualquier usuario. " +
+		"La validación de JWT y los rechazos 401/403 se implementan en el Hito 2. " +
 		"Los errores siguen RFC 9457 (`application/problem+json`)."
 	cfg.DocsPath = ""
 	cfg.OpenAPIPath = ""

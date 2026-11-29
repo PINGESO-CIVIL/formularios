@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "codegen": "openapi-typescript ../../contracts/openapi.yaml -o src/api/schema.d.ts"
+    "codegen": "openapi-typescript ../../contracts/openapi.yaml -o src/api/schema.d.ts",
+    "codegen:usuarios-roles": "openapi-typescript ../../contracts/externos/usuarios-roles.yaml -o src/api/externos/usuarios-roles.d.ts",
+    "mock:usuarios-roles": "prism mock ../../contracts/externos/usuarios-roles.yaml --host 127.0.0.1 --port 4010"
   },
   "dependencies": {
     "react": "catalog:",
@@ -32,6 +34,7 @@
     "@playwright/test": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "@stoplight/prism-cli": "catalog:"
   }
 }
