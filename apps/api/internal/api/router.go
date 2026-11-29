@@ -1,10 +1,12 @@
 // Package api contiene el router, handlers Huma y structs del contrato HTTP.
 // Los handlers no tienen lógica de negocio: parsean, llaman al service y traducen errores.
+// Nunca se llama a internal/store desde aquí.
 package api
 
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"time"
@@ -28,14 +30,16 @@ type ReadinessCheck struct {
 type RouterDeps struct {
 	Readiness    []ReadinessCheck
 	Metrics      prometheus.Gatherer
-	PublicarDocs bool
+	PublicarDocs bool         // true en dev y test: monta /api/docs y /api/openapi
+	Logger       *slog.Logger // si es nil, no se registran las peticiones
 	Respuestas   service.ServicioRespuestas
 }
 
-// NewRouter construye el manejador HTTP completo del servicio.
+// NewRouter construye el manejador HTTP completo del servicio, con X-Request-Id y log
+// de cada petición (DAS §8).
 func NewRouter(deps RouterDeps) http.Handler {
 	r, _ := servidor(deps)
-	return r
+	return conObservabilidad(r, deps.Logger)
 }
 
 // Contrato genera la especificación OpenAPI 3.1 (YAML) a partir de las mismas rutas que atiende la API.
@@ -50,6 +54,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	cfg.Info.Description = "Servicio de formularios de la LPS (PT4): definición de formularios " +
 		"dinámicos, versiones publicadas y recolección de respuestas.\n\n" +
 		"Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). " +
+		"Sin token válido se responde 401; con token pero sin permiso, 403. " +
 		"Los errores siguen RFC 9457 (`application/problem+json`)."
 	cfg.DocsPath = ""
 	cfg.OpenAPIPath = ""
@@ -70,6 +75,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 			Path:        ruta,
 			OperationID: id,
 			Summary:     resumen,
+			Tags:        []string{"Salud"},
 			Responses:   respuestas,
 			Extensions:  map[string]any{extensionPermiso: permisoPublico},
 		}

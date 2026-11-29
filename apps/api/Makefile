@@ -1,4 +1,4 @@
-# Comandos del backend. Ver AGENTS.md en la raÃÆ’Æ’Ã‚Â­z.
+# Comandos del backend. Ver AGENTS.md en la raíz.
 SHELL := /bin/bash
 
 ENV_FILE ?= ../../.env
@@ -17,11 +17,11 @@ TRIVY ?= trivy
 
 .PHONY: run worker build test test-int lint trivy sqlc migrate-up migrate-down migrate-new check tools tidy
 
-run: ## API en modo dev (requiere docker compose up -d)
-	APP_ENV=$${APP_ENV:-dev} go run ./cmd/api
+run: ## API en modo dev (requiere docker compose up -d y las variables de .env)
+	go run ./cmd/api
 
 worker: ## Worker (outbox relay)
-	APP_ENV=$${APP_ENV:-dev} go run ./cmd/worker
+	go run ./cmd/worker
 
 build:
 	CGO_ENABLED=0 go build -o bin/api ./cmd/api
@@ -30,7 +30,7 @@ build:
 test: ## Pruebas unitarias + coverage.out
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
-test-int: ## Pruebas de integraciÃÆ’Æ’Ã†â€™ÃÆ’â€Å¡Ã‚Â³n (Postgres en contenedor vÃÆ’Æ’Ã†â€™ÃÆ’â€Å¡Ã‚Â­a testcontainers)
+test-int: ## Pruebas de integración (Postgres en contenedor vía testcontainers)
 	go test -race -tags integration ./e2e/...
 
 lint:
@@ -45,14 +45,14 @@ sqlc:
 migrate-up:
 	$(GOOSE) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" up
 
-migrate-down: ## Revierte la ÃÆ’Æ’Ã†â€™ÃÆ’â€Å¡Ã‚Âºltima migraciÃÆ’Æ’Ã†â€™ÃÆ’â€Å¡Ã‚Â³n
+migrate-down: ## Revierte la última migración
 	$(GOOSE) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" down
 
 migrate-new: ## make migrate-new name=create_form_templates
 	@test -n "$(name)" || (echo "uso: make migrate-new name=<nombre>" && exit 1)
 	$(GOOSE) -dir $(MIGRATIONS_DIR) -s create $(name) sql
 
-check: lint test test-int ## CÃÆ’Æ’Ã†â€™ÃÆ’â€Å¡Ã‚Â³rrelo antes de terminar una tarea
+check: lint test test-int ## Córrelo antes de terminar una tarea
 
 tidy:
 	go mod tidy

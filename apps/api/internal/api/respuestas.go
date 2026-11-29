@@ -10,12 +10,6 @@ import (
 	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
 )
 
-const (
-	extensionPermiso        = "x-permiso"
-	permisoPublico          = "publico"
-	permisoRespuestasOperar = "respuestas:operar"
-)
-
 // RespuestaDTO representa una respuesta de formulario en el contrato HTTP.
 type RespuestaDTO struct {
 	ID            string         `json:"id" format:"uuid" example:"30000000-0000-4000-8000-000000000001" doc:"Identificador único de la respuesta"`
@@ -88,15 +82,6 @@ type ListarRespuestasOutput struct {
 		Limite         int            `json:"limite" example:"20" doc:"Límite aplicado en esta página"`
 		Desplazamiento int            `json:"desplazamiento" example:"0" doc:"Desplazamiento aplicado en esta página"`
 	}
-}
-
-// conPermiso adjunta la extensión x-permiso exigida por el DAS §6.
-func conPermiso(op huma.Operation, permiso string) huma.Operation {
-	if op.Extensions == nil {
-		op.Extensions = map[string]any{}
-	}
-	op.Extensions[extensionPermiso] = permiso
-	return op
 }
 
 // registrarRespuestas registra los cinco endpoints del recurso /api/respuestas.

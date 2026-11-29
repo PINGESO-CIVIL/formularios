@@ -353,7 +353,7 @@ info:
   description: |-
     Servicio de formularios de la LPS (PT4): definición de formularios dinámicos, versiones publicadas y recolección de respuestas.
 
-    Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). Los errores siguen RFC 9457 (`application/problem+json`).
+    Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). Sin token válido se responde 401; con token pero sin permiso, 403. Los errores siguen RFC 9457 (`application/problem+json`).
   title: ms-formularios
   version: 0.1.0
 openapi: 3.1.0
@@ -809,6 +809,8 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
           description: Disponible
       summary: El proceso está vivo
+      tags:
+        - Salud
       x-permiso: publico
   /metrics:
     get:
@@ -821,6 +823,8 @@ paths:
                 type: string
           description: Métricas
       summary: Métricas de Prometheus
+      tags:
+        - Salud
       x-permiso: publico
   /readyz:
     get:
@@ -839,4 +843,6 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
           description: Dependencia no disponible
       summary: Disponibilidad del servicio
+      tags:
+        - Salud
       x-permiso: publico
