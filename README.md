@@ -4,7 +4,7 @@ La API Go vive en `apps/api`. La app React para desarrollar los microcomponentes
 
 ## Desarrollo local
 
-Instala Go 1.26.5, Node 22.22.0, pnpm 10.13.1 y Gitleaks. Desde la raíz:
+Instala Go 1.26.11, Node 22.22.0, pnpm 10.13.1 y Gitleaks. Desde la raíz:
 
 ```sh
 pnpm install --frozen-lockfile
