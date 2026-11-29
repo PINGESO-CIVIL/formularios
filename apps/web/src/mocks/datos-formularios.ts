@@ -1,25 +1,93 @@
-import type { VersionFormularioContrato } from "@/api/cliente"
+import type { FormularioContrato, VersionFormularioContrato } from "@/api/cliente"
 
+const ACTOR_SIMULADO = "99999999-9999-4999-8999-999999999999"
+
+export const FORMULARIO_ENCUESTA_ID = "10000000-0000-4000-8000-000000000001"
 export const VERSION_ENCUESTA_ID = "20000000-0000-4000-8000-000000000001"
+
+export const FORMULARIO_CHECKLIST_ID = "10000000-0000-4000-8000-000000000002"
 export const VERSION_CHECKLIST_ID = "20000000-0000-4000-8000-000000000002"
+
+export const FORMULARIO_CONSENTIMIENTO_ID = "10000000-0000-4000-8000-000000000003"
 export const VERSION_CONSENTIMIENTO_ID = "20000000-0000-4000-8000-000000000003"
 
 /**
- * Versiones simuladas genéricas para el Hito 1 (encuesta, checklist y consentimiento),
- * sin nombres de productos reales (DAS §2 y AGENTS.md).
+ * Formularios simulados genéricos alineados con `FormularioDTO` del contrato generado
+ * (`contracts/openapi.yaml`) y los UUIDs de `apps/api/internal/store/memoria/formularios.go`,
+ * sin nombres de productos reales.
+ */
+export const FORMULARIOS_SIMULADOS: Record<string, FormularioContrato> = {
+  [FORMULARIO_ENCUESTA_ID]: {
+    id: FORMULARIO_ENCUESTA_ID,
+    nombre: "Encuesta de satisfacción",
+    descripcion:
+      "Recolección genérica de evaluación de atención con los cinco tipos de campo básicos.",
+    categoria: "encuesta",
+    etiquetas: ["satisfaccion", "atencion"],
+    estado: "activo",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-18T09:00:00Z",
+    actualizado_en: "2026-11-18T09:00:00Z",
+    version_vigente: {
+      id: VERSION_ENCUESTA_ID,
+      numero: 1,
+      publicada_en: "2026-11-18T10:30:00Z",
+    },
+  },
+  [FORMULARIO_CHECKLIST_ID]: {
+    id: FORMULARIO_CHECKLIST_ID,
+    nombre: "Checklist de inspección",
+    descripcion:
+      "Lista de verificación genérica para revisión periódica de equipamiento.",
+    categoria: "checklist",
+    etiquetas: ["mantencion"],
+    estado: "activo",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-19T09:00:00Z",
+    actualizado_en: "2026-11-19T09:00:00Z",
+    version_vigente: {
+      id: VERSION_CHECKLIST_ID,
+      numero: 1,
+      publicada_en: "2026-11-19T10:30:00Z",
+    },
+  },
+  [FORMULARIO_CONSENTIMIENTO_ID]: {
+    id: FORMULARIO_CONSENTIMIENTO_ID,
+    nombre: "Consentimiento informado",
+    descripcion:
+      "Registro genérico de aceptación de términos y preferencias de contacto.",
+    categoria: "consentimiento",
+    etiquetas: ["legal"],
+    estado: "activo",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-19T09:00:00Z",
+    actualizado_en: "2026-11-19T09:00:00Z",
+    version_vigente: {
+      id: VERSION_CONSENTIMIENTO_ID,
+      numero: 1,
+      publicada_en: "2026-11-19T10:30:00Z",
+    },
+  },
+}
+
+/**
+ * Versiones publicadas simuladas alineadas con `VersionDTO` y `contracts/form-schema.md`.
  */
 export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
   [VERSION_ENCUESTA_ID]: {
     id: VERSION_ENCUESTA_ID,
-    formulario_id: "10000000-0000-4000-8000-000000000001",
+    formulario_id: FORMULARIO_ENCUESTA_ID,
     numero: 1,
     estado: "publicada",
-    nombre_formulario: "Encuesta de satisfacción",
-    descripcion_formulario:
-      "Recolección genérica de evaluación de atención con los cinco tipos de campo básicos.",
-    publicada_en: "2026-11-20T14:00:00Z",
+    notas: "Versión inicial.",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-18T10:00:00Z",
+    publicada_por: ACTOR_SIMULADO,
+    publicada_en: "2026-11-18T10:30:00Z",
     esquema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
       type: "object",
+      title: "Encuesta de satisfacción",
       required: ["calificacion", "canal_atencion", "fecha_atencion"],
       properties: {
         calificacion: {
@@ -47,7 +115,7 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
         comentario: {
           type: "string",
           title: "Comentario adicional",
-          maxLength: 400,
+          maxLength: 500,
         },
       },
     },
@@ -63,23 +131,42 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
           campos: ["recomendaria", "comentario"],
         },
       ],
-      placeholders: {
-        calificacion: "Ej. 5",
-        comentario: "Cuéntanos qué podemos mejorar...",
+      campos: {
+        calificacion: {
+          widget: "escala",
+          etiqueta: "¿Cómo evalúa la atención?",
+          marcador: "Ej. 5",
+        },
+        canal_atencion: {
+          widget: "seleccion",
+        },
+        fecha_atencion: {
+          widget: "fecha",
+        },
+        recomendaria: {
+          widget: "interruptor",
+        },
+        comentario: {
+          widget: "area_texto",
+          marcador: "Cuéntanos qué podemos mejorar...",
+        },
       },
     },
   },
   [VERSION_CHECKLIST_ID]: {
     id: VERSION_CHECKLIST_ID,
-    formulario_id: "10000000-0000-4000-8000-000000000002",
-    numero: 2,
+    formulario_id: FORMULARIO_CHECKLIST_ID,
+    numero: 1,
     estado: "publicada",
-    nombre_formulario: "Checklist de inspección",
-    descripcion_formulario:
-      "Lista de verificación genérica para revisión periódica de equipamiento.",
-    publicada_en: "2026-11-21T09:00:00Z",
+    notas: "Versión inicial.",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-19T10:00:00Z",
+    publicada_por: ACTOR_SIMULADO,
+    publicada_en: "2026-11-19T10:30:00Z",
     esquema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
       type: "object",
+      title: "Checklist de inspección",
       required: ["codigo_equipo", "fecha_inspeccion", "estado_general"],
       properties: {
         codigo_equipo: {
@@ -114,7 +201,7 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
         observaciones: {
           type: "string",
           title: "Observaciones técnicas",
-          maxLength: 500,
+          maxLength: 1000,
         },
       },
     },
@@ -128,24 +215,42 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
         "limpieza_completa",
         "observaciones",
       ],
-      placeholders: {
-        codigo_equipo: "Ej. EQ-104",
-        horas_uso: "Ej. 120.5",
-        observaciones: "Registra cualquier hallazgo relevante...",
+      campos: {
+        codigo_equipo: {
+          widget: "texto",
+          marcador: "Ej. EQ-104",
+        },
+        horas_uso: {
+          widget: "numero",
+          marcador: "Ej. 120.5",
+        },
+        verificacion_visual: {
+          widget: "casilla",
+        },
+        limpieza_completa: {
+          widget: "casilla",
+        },
+        observaciones: {
+          widget: "area_texto",
+          marcador: "Registra cualquier hallazgo relevante...",
+        },
       },
     },
   },
   [VERSION_CONSENTIMIENTO_ID]: {
     id: VERSION_CONSENTIMIENTO_ID,
-    formulario_id: "10000000-0000-4000-8000-000000000003",
+    formulario_id: FORMULARIO_CONSENTIMIENTO_ID,
     numero: 1,
     estado: "publicada",
-    nombre_formulario: "Consentimiento informado",
-    descripcion_formulario:
-      "Registro genérico de aceptación de términos y preferencias de contacto.",
-    publicada_en: "2026-11-22T12:00:00Z",
+    notas: "Versión inicial.",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-19T10:00:00Z",
+    publicada_por: ACTOR_SIMULADO,
+    publicada_en: "2026-11-19T10:30:00Z",
     esquema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
       type: "object",
+      title: "Consentimiento informado",
       required: ["nombre_completo", "fecha_aceptacion", "modalidad", "acepta_terminos"],
       properties: {
         nombre_completo: {
@@ -153,6 +258,12 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
           title: "Nombre completo",
           minLength: 3,
           maxLength: 120,
+        },
+        edad: {
+          type: "integer",
+          title: "Edad",
+          minimum: 18,
+          maximum: 120,
         },
         fecha_aceptacion: {
           type: "string",
@@ -163,12 +274,6 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
           type: "string",
           title: "Modalidad de firma",
           enum: ["presencial", "remota"],
-        },
-        edad: {
-          type: "integer",
-          title: "Edad",
-          minimum: 18,
-          maximum: 120,
         },
         acepta_terminos: {
           type: "boolean",
@@ -191,12 +296,40 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
           campos: ["acepta_terminos", "autoriza_contacto"],
         },
       ],
-      placeholders: {
-        nombre_completo: "Ej. Ana Pérez Soto",
-        edad: "Ej. 30",
+      campos: {
+        nombre_completo: {
+          widget: "texto",
+          marcador: "Ej. Ana Pérez Soto",
+        },
+        edad: {
+          widget: "numero",
+          marcador: "Ej. 30",
+        },
+        fecha_aceptacion: {
+          widget: "fecha",
+        },
+        modalidad: {
+          widget: "seleccion",
+        },
+        acepta_terminos: {
+          widget: "casilla",
+        },
+        autoriza_contacto: {
+          widget: "casilla",
+        },
       },
     },
   },
 }
 
-export const LISTA_VERSIONES_DEMO = Object.values(VERSIONES_SIMULADAS)
+export interface OpcionFormularioDemo {
+  formulario: FormularioContrato
+  version: VersionFormularioContrato
+}
+
+export const LISTA_FORMULARIOS_DEMO: OpcionFormularioDemo[] = Object.values(
+  FORMULARIOS_SIMULADOS,
+).map((formulario) => ({
+  formulario,
+  version: VERSIONES_SIMULADAS[formulario.version_vigente?.id ?? ""],
+}))

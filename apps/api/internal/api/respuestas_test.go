@@ -92,6 +92,9 @@ func (r *repoPrueba) Actualizar(_ context.Context, resp service.Respuesta) (serv
 func (r *repoPrueba) Listar(_ context.Context, filtro service.FiltroRespuestas) ([]service.Respuesta, int, error) {
 	var lista []service.Respuesta
 	for _, item := range r.items {
+		if filtro.ActorID != "" && !filtro.EsAdministrador && item.CreadoPor != filtro.ActorID {
+			continue
+		}
 		if filtro.Estado != "" && item.Estado != filtro.Estado {
 			continue
 		}
@@ -145,6 +148,10 @@ func TestCadaOperacionDeclaraPermiso(t *testing.T) {
 			}
 			permiso, ok := op.Extensions[extensionPermiso].(string)
 			assert.True(t, ok && permiso != "", "%s %s debe declarar x-permiso", metodo, ruta)
+			if metodo == http.MethodGet && (ruta == "/api/respuestas" || ruta == "/api/respuestas/{id}") {
+				assert.Equal(t, permisoRespuestasOperar, permiso)
+				assert.Equal(t, permisoRespuestasAdministrar, op.Extensions[extensionPermisoAlternativo])
+			}
 		}
 	}
 }

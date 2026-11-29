@@ -1587,6 +1587,7 @@ paths:
       tags:
         - Respuestas
       x-permiso: respuestas:operar
+      x-permiso-alternativo: respuestas:administrar
     post:
       description: Crea una respuesta en estado borrador asociada a una versión publicada de un formulario activo (RF-FOR-07).
       operationId: iniciarRespuesta
@@ -1729,6 +1730,7 @@ paths:
       tags:
         - Respuestas
       x-permiso: respuestas:operar
+      x-permiso-alternativo: respuestas:administrar
     put:
       description: Actualiza los datos de una respuesta mientras se encuentre en estado borrador (RF-FOR-08). Responde 409 si ya fue enviada.
       operationId: guardarBorradorRespuesta

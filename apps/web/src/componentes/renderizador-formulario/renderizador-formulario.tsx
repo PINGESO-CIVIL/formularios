@@ -1,10 +1,12 @@
 import { useId, useState, type ComponentType, type FormEvent } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Controller, type Control, type FieldErrors } from "react-hook-form"
-import type {
-  EsquemaCampoFormulario,
-  RespuestaContrato,
-  VersionFormularioContrato,
+import {
+  leerEsquemaJson,
+  type EsquemaCampoFormulario,
+  type FormularioContrato,
+  type RespuestaContrato,
+  type VersionFormularioContrato,
 } from "@/api/cliente"
 import {
   useRenderizadorFormulario,
@@ -45,6 +47,7 @@ export interface PropsWidgetCampo {
   placeholder?: string
   obligatorio: boolean
   esquema: EsquemaCampoFormulario
+  widget: string
   valor: unknown
   error?: string
   onChange: (valor: unknown) => void
@@ -58,6 +61,8 @@ export type RegistroWidgets = Record<string, ComponentType<PropsWidgetCampo>>
 export interface PropsRenderizadorFormulario {
   /** URL base de la API de formularios (vacío para usar el mismo origen vía proxy). */
   urlBase: string
+  /** Identificador UUID del formulario al que pertenece la versión. */
+  formularioId: string
   /** Identificador UUID de la versión publicada a renderizar. */
   versionId: string
   /** Identificador del usuario autenticado entregado por contexto (DAS §3). */
@@ -68,7 +73,7 @@ export interface PropsRenderizadorFormulario {
   className?: string
   /** Clases CSS opcionales por parte del componente. */
   clases?: ClasesRenderizador
-  /** Registro extensible de widgets por tipo de campo o nombre de widget en `esquema_ui`. */
+  /** Registro extensible de widgets por tipo de campo o nombre en `esquema_ui`. */
   widgets?: RegistroWidgets
   /** Textos visibles reemplazables por props (por defecto en español). */
   textos?: TextosRenderizador
@@ -119,6 +124,7 @@ function WidgetTexto({
   placeholder,
   obligatorio,
   esquema,
+  widget,
   valor,
   error,
   onChange,
@@ -127,7 +133,8 @@ function WidgetTexto({
 }: PropsWidgetCampo) {
   const valorCadena = typeof valor === "string" ? valor : ""
   const descritoPor = idsDescripcionCampo(id, Boolean(descripcion), Boolean(error))
-  const usarAreaTexto = (esquema.maxLength ?? 0) > 200
+  const usarAreaTexto =
+    widget === "area_texto" || widget === "textarea" || (esquema.maxLength ?? 0) > 200
 
   if (usarAreaTexto) {
     return (
@@ -323,14 +330,20 @@ function WidgetBooleano({
 
 const WIDGETS_BASICOS: RegistroWidgets = {
   texto: WidgetTexto,
+  area_texto: WidgetTexto,
   textarea: WidgetTexto,
   numero: WidgetNumero,
+  escala: WidgetNumero,
   fecha: WidgetFecha,
   seleccion: WidgetSeleccion,
+  radio: WidgetSeleccion,
   booleano: WidgetBooleano,
+  casilla: WidgetBooleano,
+  interruptor: WidgetBooleano,
 }
 
 export interface PropsVistaRenderizador {
+  formulario?: FormularioContrato
   version: VersionFormularioContrato
   secciones: SeccionResuelta[]
   control?: Control<Record<string, unknown>>
@@ -351,6 +364,7 @@ export interface PropsVistaRenderizador {
  * Exportada para facilitar pruebas deterministas de renderizado y personalización visual.
  */
 export function VistaRenderizadorFormulario({
+  formulario,
   version,
   secciones,
   control,
@@ -368,11 +382,10 @@ export function VistaRenderizadorFormulario({
   const prefijoId = useId()
   const textos: Required<TextosRenderizador> = { ...TEXTOS_DEFECTO, ...textosParciales }
   const registroWidgets: RegistroWidgets = { ...WIDGETS_BASICOS, ...widgets }
+  const esquema = leerEsquemaJson(version.esquema)
 
-  const tituloFormulario =
-    version.nombre_formulario ?? version.esquema.title ?? "Formulario"
-  const descripcionFormulario =
-    version.descripcion_formulario ?? version.esquema.description
+  const tituloFormulario = formulario?.nombre ?? esquema.title ?? "Formulario"
+  const descripcionFormulario = formulario?.descripcion || esquema.description
 
   const renderizarCampo = (campo: CampoResuelto) => {
     const idCampo = `${prefijoId}-${campo.nombre}`
@@ -415,6 +428,7 @@ export function VistaRenderizadorFormulario({
           placeholder={campo.placeholder}
           obligatorio={campo.obligatorio}
           esquema={campo.esquema}
+          widget={campo.widget}
           valor={valor}
           error={textoError}
           onChange={onChange}
@@ -553,6 +567,7 @@ export function VistaRenderizadorFormulario({
 
 function RenderizadorFormularioInterno({
   urlBase,
+  formularioId,
   versionId,
   className,
   clases,
@@ -561,7 +576,12 @@ function RenderizadorFormularioInterno({
   alEnviar,
 }: PropsRenderizadorFormulario) {
   const textos: Required<TextosRenderizador> = { ...TEXTOS_DEFECTO, ...textosParciales }
-  const estado = useRenderizadorFormulario({ urlBase, versionId, alEnviar })
+  const estado = useRenderizadorFormulario({
+    urlBase,
+    formularioId,
+    versionId,
+    alEnviar,
+  })
 
   if (estado.cargando) {
     return (
@@ -607,6 +627,7 @@ function RenderizadorFormularioInterno({
 
   return (
     <VistaRenderizadorFormulario
+      formulario={estado.formulario}
       version={estado.version}
       secciones={estado.secciones}
       control={estado.control}
@@ -626,7 +647,7 @@ function RenderizadorFormularioInterno({
 /**
  * Microcomponente autocontenido de renderizado dinámico de formularios (DAS §3).
  * No depende de un layout, ruta ni estado global: provee su propio QueryClient interno
- * y recibe por props la URL base de la API y el identificador de versión.
+ * y recibe por props la URL base de la API, el identificador de formulario y la versión.
  */
 export function RenderizadorFormulario(props: PropsRenderizadorFormulario) {
   const [clienteQuery] = useState(
