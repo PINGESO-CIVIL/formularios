@@ -1,23 +1,102 @@
 # Formato del esquema de formulario
 
-> **Estado: borrador.** Este documento se completa junto con RF-FOR-01/04
-> (plantillas y versiones) y el paquete `schema` del backend.
+> **Estado:** Hito 1. El servidor valida hoy la estructura mínima (raíz objeto, hasta
+> 200 campos, cuerpo de 256 KiB como máximo). La meta-validación completa con JSON
+> Schema 2020-12 y los límites de profundidad (RN-FOR-08) llegan en el Hito 2 (issue #10).
 
-Un formulario versionado se describe con dos documentos:
+Cada versión de un formulario se describe con dos documentos JSON:
 
-| Documento | Estándar | Responsabilidad |
-| --- | --- | --- |
-| `schema` | JSON Schema 2020-12 | Estructura y validación de los datos (la que vale es la del servidor) |
-| `uiSchema` | Propio (este documento) | Orden, secciones, widgets, condiciones de visibilidad |
+| Documento    | Estándar                | Responsabilidad                                                     |
+| ------------ | ----------------------- | ------------------------------------------------------------------- |
+| `esquema`    | JSON Schema 2020-12     | Qué datos se piden y cómo se validan. Manda la validación del servidor |
+| `esquema_ui` | Propio (este documento) | Cómo se muestran: orden, secciones, widgets, textos y visibilidad   |
 
-## Formatos personalizados
+El motor no conoce el negocio de ningún producto: un contrato, un checklist o una
+encuesta son solo combinaciones de estos dos documentos.
 
-| Formato | Descripción |
-| --- | --- |
-| `rut` | RUT chileno con dígito verificador |
+## `esquema`
 
-## Pendiente de definir
+- La raíz es siempre `"type": "object"` y los campos van en `properties`.
+- Los nombres de campo van en `snake_case` y son la clave de `datos` en la respuesta.
+- Se recomienda declarar `"$schema": "https://json-schema.org/draft/2020-12/schema"`.
+- No se admiten `$ref` remotos: un esquema no puede cargar nada de afuera.
+- `title` y `description` de cada campo sirven de etiqueta y ayuda por defecto.
 
-- Estructura del `uiSchema` (secciones, orden, widgets, condiciones).
-- Catálogo de tipos de campo de fase 0 y su mapeo a JSON Schema.
-- Ejemplos por producto (InverFit, MAD360, Gatica, SkinLaser, TO USACH).
+### Tipos de campo base y su widget por defecto
+
+| Campo              | JSON Schema                                        | Widget por defecto |
+| ------------------ | -------------------------------------------------- | ------------------ |
+| Texto corto        | `{"type": "string", "maxLength": 120}`             | `texto`            |
+| Texto largo        | `{"type": "string", "maxLength": 2000}`            | `area_texto`       |
+| Número entero      | `{"type": "integer", "minimum": 0}`                | `numero`           |
+| Número decimal     | `{"type": "number"}`                               | `numero`           |
+| Escala             | `{"type": "integer", "minimum": 1, "maximum": 5}`  | `escala` (por UI)  |
+| Sí / no            | `{"type": "boolean"}`                              | `casilla`          |
+| Aceptación         | `{"type": "boolean", "const": true}`               | `casilla`          |
+| Fecha              | `{"type": "string", "format": "date"}`             | `fecha`            |
+| Correo             | `{"type": "string", "format": "email"}`            | `texto`            |
+| Selección única    | `{"type": "string", "enum": ["a", "b"]}`           | `seleccion`        |
+| Selección múltiple | `{"type": "array", "items": {"enum": ["a", "b"]}, "uniqueItems": true}` | `multiple` |
+
+Los campos obligatorios se listan en `required` en la raíz.
+
+### Formatos propios
+
+| Formato | Descripción                                       |
+| ------- | ------------------------------------------------- |
+| `rut`   | RUT chileno con dígito verificador (`12345678-5`) |
+
+## `esquema_ui`
+
+Todas las claves son opcionales; un `esquema_ui` vacío (`{}`) muestra los campos en el
+orden de `properties` con su widget por defecto.
+
+```json
+{
+  "orden": ["calificacion", "recomendaria", "comentario"],
+  "secciones": [{ "titulo": "Evaluación", "campos": ["calificacion", "recomendaria"] }],
+  "campos": {
+    "calificacion": { "widget": "escala", "etiqueta": "¿Cómo evalúa la atención?" },
+    "comentario": { "widget": "area_texto", "marcador": "Cuéntenos más (opcional)" },
+    "correo_contacto": {
+      "widget": "texto",
+      "ayuda": "Solo si quiere que lo contactemos.",
+      "visible_si": { "campo": "recomendaria", "igual": false }
+    }
+  }
+}
+```
+
+| Clave                   | Tipo                         | Significado                                                                 |
+| ----------------------- | ---------------------------- | --------------------------------------------------------------------------- |
+| `orden`                 | lista de nombres             | Orden de los campos cuando no hay `secciones`                               |
+| `secciones`             | lista de `{titulo, campos}`  | Agrupa campos; si existe, reemplaza a `orden`                               |
+| `campos.<c>.widget`     | texto                        | Widget registrado en el frontend; si no existe se usa el de por defecto     |
+| `campos.<c>.etiqueta`   | texto                        | Reemplaza a `title`                                                         |
+| `campos.<c>.ayuda`      | texto                        | Texto de ayuda bajo el campo (`aria-describedby`)                           |
+| `campos.<c>.marcador`   | texto                        | Texto de ejemplo dentro del campo vacío                                     |
+| `campos.<c>.visible_si` | `{campo, igual}`             | Muestra el campo solo si otro campo tiene ese valor                         |
+
+Widgets base: `texto`, `area_texto`, `numero`, `escala`, `fecha`, `casilla`,
+`interruptor`, `seleccion`, `radio` y `multiple`. Cada producto puede registrar widgets
+propios en el frontend con otro nombre, sin cambiar el servidor.
+
+> Ocultar un campo con `visible_si` es solo visual. El servidor valida siempre con
+> `esquema`: si un campo oculto es obligatorio, el envío falla. Para campos condicionales
+> se usa `if`/`then` de JSON Schema.
+
+## Ciclo de vida de una versión
+
+1. `POST /api/formularios/{id}/versiones` crea el borrador con el **siguiente número**
+   (1, 2, 3…). Sin cuerpo copia la última versión. Solo puede haber un borrador por
+   formulario (RN-FOR-02).
+2. `PUT /api/formularios/{id}/versiones/{version_id}` reemplaza `esquema`, `esquema_ui`
+   y `notas` mientras sea borrador.
+3. `POST …/publicar` valida el esquema y deja la versión **publicada e inmutable**
+   (RN-FOR-01). Las respuestas siempre se guardan contra una versión publicada.
+
+## Ejemplos
+
+Los datos simulados del Hito 1 (`apps/api/internal/store/memoria/formularios.go`) traen
+una encuesta, un checklist con secciones, un consentimiento y un formulario archivado,
+sin nombres de productos reales.

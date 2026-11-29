@@ -13,19 +13,19 @@ import (
 )
 
 func main() {
-	cfg, err := config.FromOS()
+	cfg, err := config.Cargar()
 	if err != nil {
 		slog.Error("configuración inválida", "error", err)
 		os.Exit(1)
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("servicio", "formularios-worker")
 	slog.SetDefault(logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	logger.Info("worker iniciado", "env", cfg.Env)
+	logger.Info("worker iniciado", "ambiente", cfg.Ambiente)
 	<-ctx.Done()
 	logger.Info("worker detenido")
 }
