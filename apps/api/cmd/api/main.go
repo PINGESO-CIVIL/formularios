@@ -1,87 +1,129 @@
-// Comando api: solo wiring de configuraciÃÆ’Â³n, adaptadores y servidor HTTP.
+// Comando api: arranque del servicio, configuración y manejo de señales.
+//
+// Uso:
+//
+//	api                     levanta el servidor HTTP
+//	api openapi             imprime el contrato OpenAPI 3.1 (YAML) en la salida estándar
+//	api openapi <archivo>   escribe el contrato OpenAPI 3.1 (YAML) en el archivo indicado
 package main
 
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // la imagen distroless no trae la base de zonas horarias
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
 	httpadapter "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/api"
 	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/config"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	postgres "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store/memoria"
 )
 
+// nombreServicio identifica al servicio en los logs.
+const nombreServicio = "formularios"
+
+// tiempoCierre es el plazo del apagado ordenado tras SIGINT o SIGTERM.
+const tiempoCierre = 10 * time.Second
+
+// version se reemplaza al compilar con -ldflags "-X main.version=<sha>".
+var version = "dev"
+
 func main() {
-	if err := run(); err != nil {
-		slog.Error("api terminÃÆ’Â³ con error", "error", err)
+	ctx, detener := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer detener()
+
+	if err := ejecutar(ctx, os.Args[1:], os.Stdout); err != nil {
+		slog.Error("la api terminó con error", "servicio", nombreServicio, "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	if len(os.Args) == 3 && os.Args[1] == "openapi" {
+// ejecutar decide qué hacer según los argumentos. Está separada de main para probarla.
+func ejecutar(ctx context.Context, args []string, salida io.Writer) error {
+	if len(args) > 0 && args[0] == "openapi" {
 		contrato, err := httpadapter.Contrato()
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(os.Args[2], contrato, 0644)
+		if len(args) > 1 {
+			return os.WriteFile(args[1], contrato, 0o644)
+		}
+		_, err = salida.Write(contrato)
+		return err
 	}
-	cfg, err := config.FromOS()
+	return levantarServidor(ctx)
+}
+
+// levantarServidor valida la configuración, prepara el pool de PostgreSQL y atiende
+// peticiones hasta que se cancele ctx. La API nunca migra al arrancar: eso lo hace el
+// contenedor migrate (DAS §5, MF-03).
+func levantarServidor(ctx context.Context) error {
+	cfg, err := config.Cargar()
 	if err != nil {
 		return err
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).
+		With("servicio", nombreServicio, "version", version)
 	slog.SetDefault(logger)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
-		return err
+		// El error de pgx puede incluir la cadena de conexión: no se propaga.
+		return errors.New("no se pudo preparar la conexión a PostgreSQL: revise DATABASE_URL")
 	}
 	defer pool.Close()
 
-	registry := prometheus.NewRegistry()
-	registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	registro := prometheus.NewRegistry()
+	registro.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+
+	// Hito 1: datos simulados en memoria; en el Hito 2 se reemplaza por PostgreSQL.
+	servicioRespuestas := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+	servicioFormularios := service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios())
 
 	router := httpadapter.NewRouter(httpadapter.RouterDeps{
-		Readiness: []httpadapter.ReadinessCheck{{Name: "postgres", Check: pool.Ping}},
-		Metrics:   registry, PublicarDocs: cfg.Env != config.EnvProd,
+		Readiness:    []httpadapter.ReadinessCheck{{Name: "postgres", Check: pool.Ping}},
+		Metrics:      registro,
+		PublicarDocs: cfg.PublicaDocs(),
+		Logger:       logger,
+		Respuestas:   servicioRespuestas,
+		Formularios:  servicioFormularios,
 	})
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
+		Addr:              ":" + cfg.Puerto,
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	errCh := make(chan error, 1)
+	errores := make(chan error, 1)
 	go func() {
-		logger.Info("api escuchando", "addr", cfg.HTTPAddr, "env", cfg.Env)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-		close(errCh)
+		logger.Info("api escuchando", "puerto", cfg.Puerto, "ambiente", cfg.Ambiente)
+		errores <- srv.ListenAndServe()
 	}()
 
 	select {
-	case err := <-errCh:
-		return err
+	case err := <-errores:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
 	case <-ctx.Done():
+		logger.Info("señal recibida, apagando la api")
 	}
 
-	logger.Info("apagando api")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
-	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	// ctx ya fue cancelado por la señal: el cierre ordenado necesita su propio plazo.
+	ctxCierre, cancelar := context.WithTimeout(context.WithoutCancel(ctx), tiempoCierre)
+	defer cancelar()
+	return srv.Shutdown(ctxCierre)
 }

@@ -68,3 +68,30 @@ Justificación de las restricciones clave:
 - Toda tabla de negocio incluye `tenant_id` e índices compuestos encabezados por
   `tenant_id` para asegurar el filtrado multi-tenant eficiente.
 - Toda migración `.up.sql` debe ir acompañada obligatoriamente de su `.down.sql`.
+
+## Actualización 2026-11-28: modelo vigente tras `ADR-0004`
+
+La decisión de fondo se mantiene (PostgreSQL + `JSONB`, ids UUID, FKs
+`ON DELETE RESTRICT`). Cambia lo siguiente para cumplir el DAS:
+
+| Antes (`0001_init`)                                 | Ahora (`apps/api/db/migrations/00001_esquema_inicial.sql`)                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| golang-migrate con `.up.sql` / `.down.sql`          | **goose v3.24.1**: un archivo con `-- +goose Up` y `-- +goose Down`          |
+| PostgreSQL 16                                       | **PostgreSQL 17.11** (DAS §3)                                                |
+| `tenant_id` en todas las tablas y `tenant_features` | **Sin tenant**: una instancia por cliente (`ADR-0004`)                       |
+| Tablas y estados en inglés                          | Español: `formularios`, `versiones_formulario`, `respuestas`, `auditoria`    |
+| `UNIQUE (tenant_id, template_id, version)`          | `UNIQUE (formulario_id, numero)` (RN-FOR-03)                                 |
+| Sin regla de borrador único                         | Índice único parcial `(formulario_id) WHERE estado = 'borrador'` (RN-FOR-02) |
+| Sin auditoría                                       | Tabla `auditoria` (DAS §8, RF-FOR-11), solo ids y nunca contenido            |
+
+Restricciones adicionales del modelo vigente:
+
+- `versiones_formulario_publicacion_completa` y `respuestas_envio_completo`
+  (`CHECK`): una versión publicada siempre tiene `publicada_por` y
+  `publicada_en`; una respuesta enviada siempre tiene `enviada_en` y
+  `hash_contenido`.
+- `respuestas_version_del_formulario`: FK compuesta `(version_id, formulario_id)`
+  que impide asociar una respuesta a una versión de otro formulario.
+- Las migraciones las aplica el contenedor `migrate` antes de la API; la API
+  nunca migra al arrancar (MF-03). Una migración ya desplegada no se edita: se
+  crea otra con `make migrate-new name=<algo>`.

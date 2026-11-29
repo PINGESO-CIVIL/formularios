@@ -48,7 +48,8 @@ plantilla que exige el DAS.
 
 ## Desviaciones registradas
 
-- **Toolchain Go:** se adopta `go1.26.5` según el DAS.
+- **Toolchain Go:** se adopta `go1.26.5` según el DAS. Reemplazado por `go1.26.11` en
+  [`ADR-0005`](ADR-0005-toolchain-go-1-26-11.md).
 
 ## Consecuencias
 
