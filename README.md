@@ -30,6 +30,17 @@ ejemplo en PostgreSQL. El servicio `seed` termina al completar la carga y es seg
 ejecutarlo varias veces. Revisa el resultado con `docker compose --profile dev logs seed`.
 La API del Hito 1 usa su propio catálogo simulado en memoria.
 
+## Cobertura del Hito 2
+
+- Desde Linux, macOS o WSL, configura `TEST_DATABASE_URL` con una base PostgreSQL
+  de pruebas y ejecuta `pnpm test:e2e:api:cobertura`. Los E2E levantan el binario
+  instrumentado y el reporte queda en `apps/api/coverage.out`.
+- `pnpm test:web:cobertura` genera `apps/web/coverage/lcov.info`.
+- En GitHub, el job `calidad` levanta PostgreSQL, aplica las migraciones y entrega
+  ambos reportes a SonarQube. Necesita los secrets `SONAR_TOKEN` y
+  `SONAR_HOST_URL`, y el proyecto `formularios` con el Quality Gate del DAS
+  aplicado al código nuevo.
+
 ## Contrato de Usuarios y Roles (PT6)
 
 La [copia del OpenAPI](contracts/externos/usuarios-roles.yaml) corresponde a la versión

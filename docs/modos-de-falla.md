@@ -71,6 +71,14 @@ Si el cliente de Usuarios y Roles se desincroniza del contrato copiado, el job
 El mock de Prism sirve ese mismo contrato en local, lo que permite comprobar las
 rutas del proveedor sin depender de su despliegue.
 
+### Reportes de cobertura en Hito 2
+
+El job `calidad` ejecuta los escenarios HTTP contra la API compilada con
+`go build -cover`. Un arranque fallido, un cierre que no guarde los contadores
+o un reporte sin líneas ejecutadas detienen el job antes de SonarQube.
+Vitest genera el reporte LCOV de la web con rutas relativas al repositorio.
+La ejecución en SonarQube verifica el Quality Gate del código nuevo.
+
 ## 5. Cobertura de reglas de negocio (`RN-FOR` → modos de falla)
 
 Verifica el criterio de aceptación de que cada `RN-FOR` definida en

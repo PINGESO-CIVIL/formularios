@@ -1,1 +1,2 @@
 *.go text eol=lf
+scripts/cobertura-api.sh text eol=lf
