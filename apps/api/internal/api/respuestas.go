@@ -116,12 +116,14 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		resp, err := svc.Iniciar(ctx, service.IniciarRespuestaEntrada{
 			FormularioID: input.Body.FormularioID,
 			VersionID:    input.Body.VersionID,
 			SujetoTipo:   input.Body.SujetoTipo,
 			SujetoID:     input.Body.SujetoID,
 			Datos:        input.Body.Datos,
+			ActorID:      identidad.UsuarioID,
 		})
 		if err != nil {
 			return nil, traducirErrorServicio(err)
@@ -142,9 +144,11 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		resp, err := svc.GuardarBorrador(ctx, service.GuardarBorradorEntrada{
-			ID:    input.ID,
-			Datos: input.Body.Datos,
+			ID:      input.ID,
+			Datos:   input.Body.Datos,
+			ActorID: identidad.UsuarioID,
 		})
 		if err != nil {
 			return nil, traducirErrorServicio(err)
@@ -165,9 +169,11 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		resp, err := svc.Enviar(ctx, service.EnviarRespuestaEntrada{
-			ID:    input.ID,
-			Datos: input.Body.Datos,
+			ID:      input.ID,
+			Datos:   input.Body.Datos,
+			ActorID: identidad.UsuarioID,
 		})
 		if err != nil {
 			return nil, traducirErrorServicio(err)
@@ -188,7 +194,12 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}
-		resp, err := svc.Obtener(ctx, input.ID)
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		resp, err := svc.Obtener(ctx, service.ObtenerRespuestaEntrada{
+			ID:              input.ID,
+			ActorID:         identidad.UsuarioID,
+			EsAdministrador: identidad.TienePermiso(permisoRespuestasAdministrar),
+		})
 		if err != nil {
 			return nil, traducirErrorServicio(err)
 		}
@@ -208,14 +219,17 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		pagina, err := svc.Listar(ctx, service.FiltroRespuestas{
-			FormularioID:   input.FormularioID,
-			VersionID:      input.VersionID,
-			Estado:         service.EstadoRespuesta(input.Estado),
-			SujetoTipo:     input.SujetoTipo,
-			SujetoID:       input.SujetoID,
-			Limite:         input.Limite,
-			Desplazamiento: input.Desplazamiento,
+			FormularioID:    input.FormularioID,
+			VersionID:       input.VersionID,
+			Estado:          service.EstadoRespuesta(input.Estado),
+			SujetoTipo:      input.SujetoTipo,
+			SujetoID:        input.SujetoID,
+			Limite:          input.Limite,
+			Desplazamiento:  input.Desplazamiento,
+			ActorID:         identidad.UsuarioID,
+			EsAdministrador: identidad.TienePermiso(permisoRespuestasAdministrar),
 		})
 		if err != nil {
 			return nil, traducirErrorServicio(err)

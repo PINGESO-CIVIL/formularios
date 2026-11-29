@@ -21,9 +21,9 @@ const (
 	EstadoEnviada  EstadoRespuesta = "enviada"
 )
 
-// ActorSimuladoDefecto es el UUID temporal usado en Hito 1 mientras no se
-// integre el middleware JWT del issue #4.
-// TODO(integracion): extraer el claim sub del JWT validado por usuarios-roles (issue #4).
+// ActorSimuladoDefecto es el UUID temporal usado en Hito 1 cuando no hay identidad
+// autenticada en el contexto (sin middleware JWT de usuarios-roles).
+// TODO(integracion): inyectar el validador JWT RS256 (AUTH_JWKS_URL) desde cmd/api en el issue #7 (docs/preguntas-abiertas.md #2).
 const ActorSimuladoDefecto = "99999999-9999-4999-8999-999999999999"
 
 const (
@@ -98,6 +98,13 @@ type EnviarRespuestaEntrada struct {
 	ActorID string
 }
 
+// ObtenerRespuestaEntrada contiene los datos y contexto de autorización para consultar una respuesta.
+type ObtenerRespuestaEntrada struct {
+	ID              string
+	ActorID         string
+	EsAdministrador bool
+}
+
 // FiltroRespuestas define filtros y paginación para consultar respuestas.
 type FiltroRespuestas struct {
 	FormularioID    string
@@ -133,7 +140,7 @@ type ServicioRespuestas interface {
 	Iniciar(ctx context.Context, entrada IniciarRespuestaEntrada) (Respuesta, error)
 	GuardarBorrador(ctx context.Context, entrada GuardarBorradorEntrada) (Respuesta, error)
 	Enviar(ctx context.Context, entrada EnviarRespuestaEntrada) (Respuesta, error)
-	Obtener(ctx context.Context, id string) (Respuesta, error)
+	Obtener(ctx context.Context, entrada ObtenerRespuestaEntrada) (Respuesta, error)
 	Listar(ctx context.Context, filtro FiltroRespuestas) (PaginaRespuestas, error)
 }
 
@@ -194,6 +201,11 @@ func (s *RespuestasSimuladas) GuardarBorrador(ctx context.Context, entrada Guard
 		return Respuesta{}, err
 	}
 
+	// RN-FOR-09 / MF-14: verificar propiedad antes de exponer el estado de la respuesta.
+	if actor := strings.TrimSpace(entrada.ActorID); actor != "" && actual.CreadoPor != actor {
+		return Respuesta{}, ErrSinPermiso
+	}
+
 	// RN-FOR-04: una respuesta enviada es inmutable.
 	if actual.Estado == EstadoEnviada {
 		return Respuesta{}, ErrConflictoEstado
@@ -213,6 +225,11 @@ func (s *RespuestasSimuladas) Enviar(ctx context.Context, entrada EnviarRespuest
 	actual, err := s.repo.ObtenerPorID(ctx, entrada.ID)
 	if err != nil {
 		return Respuesta{}, err
+	}
+
+	// RN-FOR-09 / MF-14: verificar propiedad antes de validar o exponer el estado.
+	if actor := strings.TrimSpace(entrada.ActorID); actor != "" && actual.CreadoPor != actor {
+		return Respuesta{}, ErrSinPermiso
 	}
 
 	// RN-FOR-04 y RN-FOR-07: una respuesta ya enviada no puede reenviarse.
@@ -249,11 +266,21 @@ func (s *RespuestasSimuladas) Enviar(ctx context.Context, entrada EnviarRespuest
 	return s.repo.Actualizar(ctx, actual)
 }
 
-func (s *RespuestasSimuladas) Obtener(ctx context.Context, id string) (Respuesta, error) {
-	return s.repo.ObtenerPorID(ctx, id)
+func (s *RespuestasSimuladas) Obtener(ctx context.Context, entrada ObtenerRespuestaEntrada) (Respuesta, error) {
+	resp, err := s.repo.ObtenerPorID(ctx, entrada.ID)
+	if err != nil {
+		return Respuesta{}, err
+	}
+
+	// RN-FOR-09 / MF-14: sin respuestas:administrar, solo se permite consultar las propias.
+	if actor := strings.TrimSpace(entrada.ActorID); actor != "" && !entrada.EsAdministrador && resp.CreadoPor != actor {
+		return Respuesta{}, ErrSinPermiso
+	}
+	return resp, nil
 }
 
 func (s *RespuestasSimuladas) Listar(ctx context.Context, filtro FiltroRespuestas) (PaginaRespuestas, error) {
+	filtro.ActorID = strings.TrimSpace(filtro.ActorID)
 	if filtro.Limite <= 0 {
 		filtro.Limite = limitePorDefecto
 	}

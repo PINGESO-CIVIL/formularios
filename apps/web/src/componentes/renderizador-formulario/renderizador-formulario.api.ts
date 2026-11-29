@@ -1,5 +1,6 @@
 import {
   crearClienteAPI,
+  type FormularioContrato,
   type RespuestaContrato,
   type VersionFormularioContrato,
 } from "@/api/cliente"
@@ -10,30 +11,48 @@ export interface SolicitudEnvioSimulado {
   datos: Record<string, unknown>
 }
 
+export interface VersionConFormulario {
+  formulario?: FormularioContrato
+  version: VersionFormularioContrato
+}
+
 /**
- * Obtiene la definición de una versión publicada de formulario por su UUID.
+ * Obtiene la versión publicada y los metadatos del formulario desde el contrato OpenAPI
+ * (`GET /api/formularios/{id}/versiones/{version_id}` y `GET /api/formularios/{id}`).
  * Único punto del microcomponente que realiza peticiones HTTP (DAS §3).
  */
 export async function obtenerVersionFormulario(
   urlBase: string,
+  formularioId: string,
   versionId: string,
-): Promise<VersionFormularioContrato> {
+): Promise<VersionConFormulario> {
   const cliente = crearClienteAPI(urlBase)
-  const { data, error } = await cliente.GET("/api/versiones/{version_id}", {
-    params: {
-      path: { version_id: versionId },
-    },
-  })
+  const [resVersion, resFormulario] = await Promise.all([
+    cliente.GET("/api/formularios/{id}/versiones/{version_id}", {
+      params: {
+        path: { id: formularioId, version_id: versionId },
+      },
+    }),
+    cliente.GET("/api/formularios/{id}", {
+      params: {
+        path: { id: formularioId },
+      },
+    }),
+  ])
 
-  if (error || !data) {
+  if (resVersion.error || !resVersion.data) {
     throw new Error("No se pudo cargar la versión del formulario solicitada.")
   }
 
-  return data
+  return {
+    formulario: resFormulario.data,
+    version: resVersion.data,
+  }
 }
 
 /**
- * Envía los datos recolectados al endpoint de respuestas (en Hito 1 atendido por MSW).
+ * Envía los datos recolectados al endpoint `POST /api/respuestas` del contrato
+ * (en Hito 1 atendido por MSW en la app de desarrollo).
  */
 export async function enviarRespuestaSimulada(
   urlBase: string,

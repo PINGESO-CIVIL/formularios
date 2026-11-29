@@ -1,6 +1,10 @@
 import { useState, type CSSProperties } from "react"
 import { RenderizadorFormulario } from "@/componentes/renderizador-formulario/renderizador-formulario"
-import { LISTA_VERSIONES_DEMO, VERSION_ENCUESTA_ID } from "@/mocks/datos-formularios"
+import {
+  FORMULARIO_ENCUESTA_ID,
+  LISTA_FORMULARIOS_DEMO,
+  VERSION_ENCUESTA_ID,
+} from "@/mocks/datos-formularios"
 
 type NombreTemaDemo = "base" | "alterno"
 
@@ -15,7 +19,10 @@ const ESTILOS_TEMA_ALTERNO: CSSProperties = {
  * No se exporta ni se publica en el paquete npm `@pingeso-civil/formularios-ui`.
  */
 export function AppDesarrollo() {
-  const [versionId, setVersionId] = useState<string>(VERSION_ENCUESTA_ID)
+  const [seleccion, setSeleccion] = useState({
+    formularioId: FORMULARIO_ENCUESTA_ID,
+    versionId: VERSION_ENCUESTA_ID,
+  })
   const [tema, setTema] = useState<NombreTemaDemo>("base")
 
   return (
@@ -37,13 +44,20 @@ export function AppDesarrollo() {
           className="flex flex-wrap items-center justify-between gap-4 rounded-formularios border border-borde bg-fondo p-4"
         >
           <div className="flex flex-wrap items-center gap-2">
-            {LISTA_VERSIONES_DEMO.map((version) => {
-              const activa = version.id === versionId
+            {LISTA_FORMULARIOS_DEMO.map(({ formulario, version }) => {
+              const activa =
+                formulario.id === seleccion.formularioId &&
+                version.id === seleccion.versionId
               return (
                 <button
                   key={version.id}
                   type="button"
-                  onClick={() => setVersionId(version.id)}
+                  onClick={() =>
+                    setSeleccion({
+                      formularioId: formulario.id,
+                      versionId: version.id,
+                    })
+                  }
                   aria-pressed={activa}
                   className={
                     activa
@@ -51,7 +65,7 @@ export function AppDesarrollo() {
                       : "cursor-pointer rounded-formularios border border-borde bg-superficie px-3 py-1.5 text-sm font-medium text-texto"
                   }
                 >
-                  {version.nombre_formulario}
+                  {formulario.nombre}
                 </button>
               )
             })}
@@ -70,7 +84,11 @@ export function AppDesarrollo() {
           </label>
         </section>
 
-        <RenderizadorFormulario urlBase="" versionId={versionId} />
+        <RenderizadorFormulario
+          urlBase=""
+          formularioId={seleccion.formularioId}
+          versionId={seleccion.versionId}
+        />
       </div>
     </div>
   )

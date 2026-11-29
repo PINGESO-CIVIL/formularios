@@ -32,6 +32,7 @@ type RouterDeps struct {
 	Metrics      prometheus.Gatherer
 	PublicarDocs bool         // true en dev y test: monta /api/docs y /api/openapi
 	Logger       *slog.Logger // si es nil, no se registran las peticiones
+	Autenticador Autenticador // si es nil, modo Hito 1 sin validación JWT (el issue #7 inyecta JWKS)
 	Respuestas   service.ServicioRespuestas
 	Formularios  service.ServicioFormularios
 }
@@ -89,6 +90,10 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	registrar("/healthz", "getHealth", "El proceso está vivo", map[string]*huma.Response{"200": ok}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, HealthStatus{Status: "ok"}) }))
 	registrar("/readyz", "getReadiness", "Disponibilidad del servicio", map[string]*huma.Response{"200": ok, "503": respuesta("Dependencia no disponible", "application/json", salud)}, readinessHandler(deps.Readiness))
 	registrar("/metrics", "getMetrics", "Métricas de Prometheus", map[string]*huma.Response{"200": respuesta("Métricas", "text/plain", &huma.Schema{Type: "string"})}, promhttp.HandlerFor(deps.Metrics, promhttp.HandlerOpts{}))
+
+	if deps.Autenticador != nil {
+		api.UseMiddleware(middlewareAutorizacion(api, deps.Autenticador))
+	}
 
 	registrarFormularios(api, deps.Formularios)
 	registrarRespuestas(api, deps.Respuestas)

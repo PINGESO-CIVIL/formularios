@@ -10,10 +10,14 @@ export {
 } from "./componentes/renderizador-formulario/renderizador-formulario"
 export {
   crearClienteAPI,
+  leerEsquemaJson,
+  leerEsquemaUi,
+  type ConfiguracionUiCampo,
   type CrearRespuestaBody,
   type EsquemaCampoFormulario,
   type EsquemaJsonFormulario,
   type EsquemaUiFormulario,
+  type FormularioContrato,
   type PathsAPI,
   type RespuestaContrato,
   type SeccionUiFormulario,
