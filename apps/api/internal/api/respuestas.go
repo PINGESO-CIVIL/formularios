@@ -176,7 +176,7 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 	})
 	documentar422(api, http.MethodPost, "/api/respuestas/{id}/enviar", "Los datos de la respuesta no cumplen el esquema del formulario", ejemplosValidacionEnviar())
 
-	huma.Register(api, conPermiso(huma.Operation{
+	huma.Register(api, conPermisoLecturaRespuestas(huma.Operation{
 		OperationID: "obtenerRespuesta",
 		Method:      http.MethodGet,
 		Path:        "/api/respuestas/{id}",
@@ -184,7 +184,7 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		Description: "Consulta una respuesta por su identificador UUID (RF-FOR-10). Con respuestas:operar permite ver las propias; con respuestas:administrar permite ver respuestas de cualquier usuario.",
 		Tags:        []string{"Respuestas"},
 		Errors:      erroresConsulta,
-	}, permisoRespuestasOperar), func(ctx context.Context, input *ObtenerRespuestaInput) (*RespuestaOutput, error) {
+	}), func(ctx context.Context, input *ObtenerRespuestaInput) (*RespuestaOutput, error) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}
@@ -196,7 +196,7 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 	})
 	documentar422(api, http.MethodGet, "/api/respuestas/{id}", "Identificador de respuesta inválido", ejemplosValidacionParametros())
 
-	huma.Register(api, conPermiso(huma.Operation{
+	huma.Register(api, conPermisoLecturaRespuestas(huma.Operation{
 		OperationID: "listarRespuestas",
 		Method:      http.MethodGet,
 		Path:        "/api/respuestas",
@@ -204,7 +204,7 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		Description: "Devuelve un listado paginado de respuestas filtrable por formulario, versión, estado y sujeto externo (RF-FOR-10). Con respuestas:operar filtra por el usuario autenticado; con respuestas:administrar lista todas.",
 		Tags:        []string{"Respuestas"},
 		Errors:      erroresListado,
-	}, permisoRespuestasOperar), func(ctx context.Context, input *ListarRespuestasInput) (*ListarRespuestasOutput, error) {
+	}), func(ctx context.Context, input *ListarRespuestasInput) (*ListarRespuestasOutput, error) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
 		}

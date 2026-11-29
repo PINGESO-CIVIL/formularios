@@ -12,8 +12,10 @@
     "test": "pnpm --filter @pingeso-civil/formularios-ui test",
     "test:api": "cd apps/api && go test ./...",
     "test:e2e:api": "cd apps/api && go test -v ./e2e/...",
-    "codegen": "pnpm codegen:api && pnpm --filter @pingeso-civil/formularios-ui codegen",
-    "codegen:api": "cd apps/api && go run ./cmd/api openapi ../../contracts/openapi.yaml"
+    "codegen": "pnpm codegen:api && pnpm --filter @pingeso-civil/formularios-ui codegen && pnpm codegen:usuarios-roles",
+    "codegen:api": "cd apps/api && go run ./cmd/api openapi ../../contracts/openapi.yaml",
+    "codegen:usuarios-roles": "pnpm codegen:usuarios-roles:go && pnpm --filter @pingeso-civil/formularios-ui codegen:usuarios-roles",
+    "codegen:usuarios-roles:go": "cd apps/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2 -config internal/externos/usuariosroles/oapi-codegen.yaml ../../contracts/externos/usuarios-roles.yaml"
   },
   "devDependencies": {
     "lefthook": "catalog:",

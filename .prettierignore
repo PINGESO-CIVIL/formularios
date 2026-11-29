@@ -11,3 +11,7 @@ apps/web/src/api/schema.d.ts
 docs/referencia/
 contracts/form-schema.md
 contracts/events/
+
+# Contratos de terceros y tipos generados
+contracts/externos/*.yaml
+apps/web/src/api/externos/*.d.ts

@@ -41,7 +41,15 @@ func TestCadaOperacionDeclaraSuPermiso(t *testing.T) {
 			}
 			operaciones++
 			permiso, _ := op.Extensions[extensionPermiso].(string)
-			assert.NotEmpty(t, permiso, "%s %s no declara %s", metodo, ruta, extensionPermiso)
+			assert.Contains(t, []string{
+				permisoPublico, permisoAutenticado, permisoFormulariosAdministrar, permisoRespuestasOperar,
+			}, permiso, "%s %s no declara un %s válido", metodo, ruta, extensionPermiso)
+			if metodo == http.MethodGet && (ruta == "/api/respuestas" || ruta == "/api/respuestas/{id}") {
+				assert.Equal(t, permisoRespuestasOperar, permiso)
+				assert.Equal(t, permisoRespuestasAdministrar, op.Extensions[extensionPermisoAlternativo])
+			} else {
+				assert.NotContains(t, op.Extensions, extensionPermisoAlternativo, "%s %s no admite un permiso alternativo", metodo, ruta)
+			}
 		}
 	}
 	require.Positive(t, operaciones)

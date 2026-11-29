@@ -64,6 +64,13 @@ parte de la arquitectura ([Hitos 1 y 2](referencia/hitos-1-y-2.md)).
 | MF-43 | RNF-FOR-03, DAS §6 | Secretos expuestos en el repositorio, imágenes Docker o bundle `VITE_*`                  | Hook pre-commit con `gitleaks protect --staged`, `.gitignore` y `.dockerignore` excluyendo `.env*`, prohibición de secretos en `ARG`/`VITE_*`, más `gitleaks`, `trivy fs` y `trivy image` (`api:ci` y `web:ci`) en CI.        | Hook local `lefthook` y jobs `seguridad` e `imagen` en `.github/workflows/ci.yml` con 0 hallazgos en Gitleaks, Trivy y Dockle (requiere `apps/web/Dockerfile` para `web:ci`).                                                                                                       | P      |
 | MF-44 | RNF-FOR-03, DAS §5 | Robo o exposición de sesión en el navegador por uso de `localStorage` o `sessionStorage` | Sesión únicamente en cookie `HttpOnly`, `Secure`, `SameSite=Lax`; prohibición de `localStorage` y `sessionStorage` en todo `apps/web` reforzada por reglas de lint.                                                           | Regla de `oxlint --deny-warnings` ejecutada en pre-commit y CI (`pnpm verify`) al incorporar los microcomponentes (H1).                                                                                                                                                             | D      |
 
+### Contrato externo en Hito 1
+
+Si el cliente de Usuarios y Roles se desincroniza del contrato copiado, el job
+`calidad` lo detecta al ejecutar `pnpm codegen` y verificar que no haya diferencias.
+El mock de Prism sirve ese mismo contrato en local, lo que permite comprobar las
+rutas del proveedor sin depender de su despliegue.
+
 ## 5. Cobertura de reglas de negocio (`RN-FOR` → modos de falla)
 
 Verifica el criterio de aceptación de que cada `RN-FOR` definida en

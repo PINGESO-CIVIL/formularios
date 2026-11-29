@@ -1,0 +1,5 @@
+package: usuariosroles
+generate:
+  models: true
+  client: true
+output: internal/externos/usuariosroles/cliente.gen.go
