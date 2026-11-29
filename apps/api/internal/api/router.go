@@ -17,7 +17,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 // ReadinessCheck verifica una dependencia (ej. base de datos) para /readyz.
@@ -52,7 +52,7 @@ func Contrato() ([]byte, error) {
 
 func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	r := chi.NewRouter()
-	cfg := huma.DefaultConfig("ms-formularios", "0.1.0")
+	cfg := huma.DefaultConfig("formularios", "0.1.0")
 	cfg.Info.Description = "Servicio de formularios de la LPS (PT4): definición de formularios " +
 		"dinámicos, versiones publicadas y recolección de respuestas.\n\n" +
 		"Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). " +
