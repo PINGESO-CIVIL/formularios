@@ -70,3 +70,54 @@ func TestServicioRespuestasSimuladoValidaYProtegeInmutabilidad(t *testing.T) {
 	_, err = svc.Enviar(ctx, service.EnviarRespuestaEntrada{ID: memoria.IDRespuestaEncuesta})
 	assert.ErrorIs(t, err, service.ErrConflictoEstado)
 }
+
+func TestPropiedadYVisibilidadRespuestasPorActor(t *testing.T) {
+	ctx := context.Background()
+	svc := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+
+	const (
+		actorA = "11111111-1111-4111-8111-111111111111"
+		actorB = "22222222-2222-4222-8222-222222222222"
+	)
+
+	creadaA, err := svc.Iniciar(ctx, service.IniciarRespuestaEntrada{
+		FormularioID: memoria.IDFormularioEncuesta,
+		VersionID:    memoria.IDVersionEncuesta,
+		Datos:        map[string]any{"calificacion": 5},
+		ActorID:      actorA,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, actorA, creadaA.CreadoPor)
+
+	// Actor B no puede leer, editar ni enviar la respuesta de actor A (RN-FOR-09 / MF-14).
+	_, err = svc.Obtener(ctx, service.ObtenerRespuestaEntrada{ID: creadaA.ID, ActorID: actorB})
+	assert.ErrorIs(t, err, service.ErrSinPermiso)
+
+	_, err = svc.GuardarBorrador(ctx, service.GuardarBorradorEntrada{
+		ID:      creadaA.ID,
+		Datos:   map[string]any{"calificacion": 1},
+		ActorID: actorB,
+	})
+	assert.ErrorIs(t, err, service.ErrSinPermiso)
+
+	_, err = svc.Enviar(ctx, service.EnviarRespuestaEntrada{ID: creadaA.ID, ActorID: actorB})
+	assert.ErrorIs(t, err, service.ErrSinPermiso)
+
+	// Con EsAdministrador=true (respuestas:administrar) puede consultar y listar todas.
+	vistaAdmin, err := svc.Obtener(ctx, service.ObtenerRespuestaEntrada{
+		ID:              creadaA.ID,
+		ActorID:         actorB,
+		EsAdministrador: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, creadaA.ID, vistaAdmin.ID)
+
+	propiasA, err := svc.Listar(ctx, service.FiltroRespuestas{ActorID: actorA})
+	require.NoError(t, err)
+	assert.Equal(t, 1, propiasA.Total)
+	assert.Equal(t, creadaA.ID, propiasA.Elementos[0].ID)
+
+	todasAdmin, err := svc.Listar(ctx, service.FiltroRespuestas{ActorID: actorB, EsAdministrador: true})
+	require.NoError(t, err)
+	assert.Equal(t, 4, todasAdmin.Total)
+}

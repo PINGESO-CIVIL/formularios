@@ -3,7 +3,8 @@ package api
 import "github.com/danielgtaylor/huma/v2"
 
 // Valores de la extensión x-permiso del contrato (DAS §6). Toda operación declara uno:
-// publico, autenticado o <recurso>:<accion>. Hito 1 solo documenta permisos.
+// publico, autenticado o <recurso>:<accion>. Hito 1 documenta permisos y deja listo el
+// middleware de autorización; el validador JWT/JWKS se inyecta con el issue #7.
 const (
 	extensionPermiso              = "x-permiso"
 	extensionPermisoAlternativo   = "x-permiso-alternativo"

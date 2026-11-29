@@ -131,6 +131,9 @@ func (r *RepositorioRespuestas) Listar(_ context.Context, filtro service.FiltroR
 
 	coincidentes := make([]service.Respuesta, 0, len(r.datos))
 	for _, item := range r.datos {
+		if filtro.ActorID != "" && !filtro.EsAdministrador && item.CreadoPor != filtro.ActorID {
+			continue
+		}
 		if filtro.FormularioID != "" && item.FormularioID != filtro.FormularioID {
 			continue
 		}

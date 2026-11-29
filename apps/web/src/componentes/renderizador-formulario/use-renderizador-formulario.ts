@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
-import type {
-  EsquemaCampoFormulario,
-  EsquemaJsonFormulario,
-  RespuestaContrato,
-  VersionFormularioContrato,
+import {
+  leerEsquemaJson,
+  leerEsquemaUi,
+  type EsquemaCampoFormulario,
+  type EsquemaJsonFormulario,
+  type RespuestaContrato,
+  type VersionFormularioContrato,
 } from "@/api/cliente"
 import {
   enviarRespuestaSimulada,
@@ -33,26 +35,38 @@ export interface SeccionResuelta {
 
 export interface OpcionesUseRenderizadorFormulario {
   urlBase: string
+  formularioId: string
   versionId: string
   alEnviar?: (datos: Record<string, unknown>, respuesta: RespuestaContrato) => void
 }
 
 /**
  * Determina el tipo básico del campo a partir de su JSON Schema y del widget opcional
- * configurado en `esquema_ui`.
+ * configurado en `esquema_ui` (`contracts/form-schema.md`).
  */
 export function resolverTipoCampo(
   esquema: EsquemaCampoFormulario,
   widgetUi?: string,
 ): TipoCampoBasico {
-  if (
-    widgetUi === "texto" ||
-    widgetUi === "numero" ||
-    widgetUi === "fecha" ||
-    widgetUi === "seleccion" ||
-    widgetUi === "booleano"
-  ) {
-    return widgetUi
+  switch (widgetUi) {
+    case "texto":
+    case "area_texto":
+    case "textarea":
+      return "texto"
+    case "numero":
+    case "escala":
+      return "numero"
+    case "fecha":
+      return "fecha"
+    case "seleccion":
+    case "radio":
+      return "seleccion"
+    case "booleano":
+    case "casilla":
+    case "interruptor":
+      return "booleano"
+    default:
+      break
   }
   if (esquema.type === "boolean") {
     return "booleano"
@@ -90,24 +104,26 @@ export function construirValoresIniciales(
 
 function construirCampoResuelto(
   nombre: string,
-  version: VersionFormularioContrato,
+  esquema: EsquemaJsonFormulario,
+  ui: ReturnType<typeof leerEsquemaUi>,
   requeridos: Set<string>,
 ): CampoResuelto | null {
-  const esquemaCampo = version.esquema.properties[nombre]
+  const esquemaCampo = esquema.properties[nombre]
   if (!esquemaCampo) {
     return null
   }
-  const ui = version.esquema_ui
-  const widgetUi = ui.widgets?.[nombre]
+  const configCampo = ui.campos?.[nombre]
+  const widgetUi = configCampo?.widget ?? ui.widgets?.[nombre]
   const tipo = resolverTipoCampo(esquemaCampo, widgetUi)
 
   return {
     nombre,
     tipo,
     widget: widgetUi ?? tipo,
-    etiqueta: ui.etiquetas?.[nombre] ?? esquemaCampo.title ?? nombre,
-    descripcion: ui.ayudas?.[nombre] ?? esquemaCampo.description,
-    placeholder: ui.placeholders?.[nombre],
+    etiqueta:
+      configCampo?.etiqueta ?? ui.etiquetas?.[nombre] ?? esquemaCampo.title ?? nombre,
+    descripcion: configCampo?.ayuda ?? ui.ayudas?.[nombre] ?? esquemaCampo.description,
+    placeholder: configCampo?.marcador ?? ui.placeholders?.[nombre],
     obligatorio: requeridos.has(nombre),
     esquema: esquemaCampo,
   }
@@ -115,12 +131,13 @@ function construirCampoResuelto(
 
 /**
  * Ordena y agrupa los campos del formulario según `esquema_ui.secciones` o
- * `esquema_ui.orden`, sin perder campos declarados en `esquema.properties`.
+ * `esquema_ui.orden` (`contracts/form-schema.md`), sin perder campos de `properties`.
  */
 export function resolverSecciones(version: VersionFormularioContrato): SeccionResuelta[] {
-  const requeridos = new Set(version.esquema.required ?? [])
-  const todasLasClaves = Object.keys(version.esquema.properties)
-  const ui = version.esquema_ui
+  const esquema = leerEsquemaJson(version.esquema)
+  const ui = leerEsquemaUi(version.esquema_ui)
+  const requeridos = new Set(esquema.required ?? [])
+  const todasLasClaves = Object.keys(esquema.properties)
 
   if (ui.secciones && ui.secciones.length > 0) {
     const usados = new Set<string>()
@@ -129,7 +146,7 @@ export function resolverSecciones(version: VersionFormularioContrato): SeccionRe
     for (const seccion of ui.secciones) {
       const campos: CampoResuelto[] = []
       for (const clave of seccion.campos) {
-        const campo = construirCampoResuelto(clave, version, requeridos)
+        const campo = construirCampoResuelto(clave, esquema, ui, requeridos)
         if (campo) {
           campos.push(campo)
           usados.add(clave)
@@ -146,7 +163,7 @@ export function resolverSecciones(version: VersionFormularioContrato): SeccionRe
 
     const restantes = todasLasClaves
       .filter((clave) => !usados.has(clave))
-      .map((clave) => construirCampoResuelto(clave, version, requeridos))
+      .map((clave) => construirCampoResuelto(clave, esquema, ui, requeridos))
       .filter((campo): campo is CampoResuelto => campo !== null)
 
     if (restantes.length > 0) {
@@ -157,11 +174,11 @@ export function resolverSecciones(version: VersionFormularioContrato): SeccionRe
 
   const orden = ui.orden ?? []
   const clavesOrdenadas = [
-    ...orden.filter((clave) => clave in version.esquema.properties),
+    ...orden.filter((clave) => clave in esquema.properties),
     ...todasLasClaves.filter((clave) => !orden.includes(clave)),
   ]
   const campos = clavesOrdenadas
-    .map((clave) => construirCampoResuelto(clave, version, requeridos))
+    .map((clave) => construirCampoResuelto(clave, esquema, ui, requeridos))
     .filter((campo): campo is CampoResuelto => campo !== null)
 
   return campos.length > 0 ? [{ campos }] : []
@@ -202,15 +219,23 @@ export function normalizarDatosEnvio(
  */
 export function useRenderizadorFormulario({
   urlBase,
+  formularioId,
   versionId,
   alEnviar,
 }: OpcionesUseRenderizadorFormulario) {
-  const consultaVersion = useQuery({
-    queryKey: ["formularios", "version", urlBase, versionId],
-    queryFn: () => obtenerVersionFormulario(urlBase, versionId),
-    enabled: Boolean(versionId),
+  const consulta = useQuery({
+    queryKey: ["formularios", "version", urlBase, formularioId, versionId],
+    queryFn: () => obtenerVersionFormulario(urlBase, formularioId, versionId),
+    enabled: Boolean(formularioId && versionId),
     retry: false,
   })
+
+  const version = consulta.data?.version
+  const formularioMeta = consulta.data?.formulario
+  const esquema = useMemo(
+    () => (version ? leerEsquemaJson(version.esquema) : undefined),
+    [version],
+  )
 
   const formulario = useForm<Record<string, unknown>>({
     defaultValues: {},
@@ -220,11 +245,10 @@ export function useRenderizadorFormulario({
 
   const mutacionEnvio = useMutation({
     mutationFn: (datos: Record<string, unknown>) => {
-      const version = consultaVersion.data
-      if (!version) {
+      if (!version || !esquema) {
         throw new Error("No hay una versión cargada para enviar.")
       }
-      const normalizados = normalizarDatosEnvio(datos, version.esquema)
+      const normalizados = normalizarDatosEnvio(datos, esquema)
       return enviarRespuestaSimulada(urlBase, {
         formularioId: version.formulario_id,
         versionId: version.id,
@@ -232,9 +256,8 @@ export function useRenderizadorFormulario({
       })
     },
     onSuccess: (respuesta, datosOriginales) => {
-      const version = consultaVersion.data
-      if (version && alEnviar) {
-        alEnviar(normalizarDatosEnvio(datosOriginales, version.esquema), respuesta)
+      if (esquema && alEnviar) {
+        alEnviar(normalizarDatosEnvio(datosOriginales, esquema), respuesta)
       }
     },
   })
@@ -242,29 +265,26 @@ export function useRenderizadorFormulario({
   const { reset: reiniciarMutacion } = mutacionEnvio
 
   useEffect(() => {
-    if (consultaVersion.data) {
-      reset(construirValoresIniciales(consultaVersion.data.esquema))
+    if (esquema) {
+      reset(construirValoresIniciales(esquema))
       reiniciarMutacion()
     }
-  }, [consultaVersion.data, reset, reiniciarMutacion])
+  }, [esquema, reset, reiniciarMutacion])
 
-  const secciones = useMemo(
-    () => (consultaVersion.data ? resolverSecciones(consultaVersion.data) : []),
-    [consultaVersion.data],
-  )
+  const secciones = useMemo(() => (version ? resolverSecciones(version) : []), [version])
 
   const manejarEnvio = handleSubmit((valores) => {
     mutacionEnvio.mutate(valores)
   })
 
   return {
-    version: consultaVersion.data,
+    formulario: formularioMeta,
+    version,
     secciones,
-    cargando: consultaVersion.isPending,
-    errorCarga:
-      consultaVersion.error instanceof Error ? consultaVersion.error.message : undefined,
+    cargando: consulta.isPending,
+    errorCarga: consulta.error instanceof Error ? consulta.error.message : undefined,
     reintentar: () => {
-      void consultaVersion.refetch()
+      void consulta.refetch()
     },
     control,
     errores: formState.errors,
