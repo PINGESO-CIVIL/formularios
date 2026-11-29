@@ -18,6 +18,18 @@ pnpm test:e2e:api
 
 Ejecuta `pnpm --filter @pingeso-civil/formularios-ui dev` para abrir la web. Con `VITE_MOCKS=true` la app inicia MSW en desarrollo. Para la API, levanta PostgreSQL con `docker compose up -d postgres` y ejecuta `make run` desde `apps/api`. La API expone salud en `/healthz`, disponibilidad en `/readyz` y métricas en `/metrics`.
 
+## Docker Compose
+
+`docker compose up -d --build` arranca PostgreSQL, aplica las migraciones y levanta la
+API en `http://127.0.0.1:5141` y la web en `http://localhost:5140`. Si usas `.env`, completa
+los valores de `.env.example` y conserva las credenciales con que inicializaste cualquier
+volumen PostgreSQL existente.
+
+`docker compose --profile dev up -d --build` también carga un formulario publicado de
+ejemplo en PostgreSQL. El servicio `seed` termina al completar la carga y es seguro
+ejecutarlo varias veces. Revisa el resultado con `docker compose --profile dev logs seed`.
+La API del Hito 1 usa su propio catálogo simulado en memoria.
+
 ## Contrato de Usuarios y Roles (PT6)
 
 La [copia del OpenAPI](contracts/externos/usuarios-roles.yaml) corresponde a la versión
