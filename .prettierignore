@@ -14,3 +14,5 @@ contracts/form-schema.md
 # Contratos de terceros y tipos generados
 contracts/externos/*.yaml
 apps/web/src/api/externos/*.d.ts
+# Golden de e2e: los genera la prueba y se comparan byte a byte
+apps/api/e2e/testdata/*.golden.md

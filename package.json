@@ -12,6 +12,7 @@
     "test": "pnpm --filter @pingeso-civil/formularios-ui test",
     "test:api": "cd apps/api && go test ./...",
     "test:e2e:api": "cd apps/api && go test -v ./e2e/...",
+    "test:e2e:api:cobertura": "cd apps/api && rm -rf .cobertura-e2e && mkdir .cobertura-e2e && E2E_GOCOVERDIR=\"$PWD/.cobertura-e2e\" go test -count=1 ./e2e/... && go tool covdata percent -i .cobertura-e2e && go tool covdata textfmt -i .cobertura-e2e -o coverage.out",
     "codegen": "pnpm codegen:api && pnpm --filter @pingeso-civil/formularios-ui codegen && pnpm codegen:usuarios-roles",
     "codegen:api": "cd apps/api && go run ./cmd/api openapi ../../contracts/openapi.yaml",
     "codegen:usuarios-roles": "pnpm codegen:usuarios-roles:go && pnpm --filter @pingeso-civil/formularios-ui codegen:usuarios-roles",
