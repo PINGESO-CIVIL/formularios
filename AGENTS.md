@@ -1,9 +1,8 @@
 # AGENTS.md — formularios
 
 Guía para agentes de código (y personas) que trabajan en este repositorio.
-`apps/api/` y `apps/web/` tienen su propio `AGENTS.md` con reglas específicas;
-cuando trabajes dentro de una de ellas, ese archivo manda en lo técnico, pero
-**nunca contradice el DAS**.
+Aplica a todo el repo, incluidas `apps/api/` y `apps/web/`. Ante una duda técnica
+que esta guía no resuelve, manda el DAS.
 
 ## Fuentes de verdad (en orden de prioridad)
 
@@ -137,7 +136,7 @@ formularios/
 3. **Dueño único por dato y dependencias en un solo sentido**, sin ciclos.
 4. **Cambios incompatibles** del contrato los bloquea oasdiff. Si son necesarios,
    se publica `/api/v2/...` y se avisa a los consumidores.
-5. **Microcomponentes** en el frontend (ver `apps/web/AGENTS.md`).
+5. **Microcomponentes** en el frontend (DAS §3, "Frontend: microcomponentes").
 
 ## Estándares
 

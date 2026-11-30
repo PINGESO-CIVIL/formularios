@@ -11,6 +11,8 @@
     "typecheck": "pnpm --filter @pingeso-civil/formularios-ui typecheck",
     "test": "pnpm --filter @pingeso-civil/formularios-ui test",
     "test:api": "cd apps/api && go test ./...",
+    "test:cobertura": "pnpm --filter @pingeso-civil/formularios-ui test:cobertura",
+    "test:api:cobertura": "cd apps/api && go test -count=1 -coverprofile=coverage.out ./...",
     "test:e2e:api": "cd apps/api && go test -v ./e2e/...",
     "codegen": "pnpm codegen:api && pnpm --filter @pingeso-civil/formularios-ui codegen && pnpm codegen:usuarios-roles",
     "codegen:api": "cd apps/api && go run ./cmd/api openapi ../../contracts/openapi.yaml",

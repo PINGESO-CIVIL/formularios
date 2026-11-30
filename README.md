@@ -30,6 +30,24 @@ ejemplo en PostgreSQL. El servicio `seed` termina al completar la carga y es seg
 ejecutarlo varias veces. Revisa el resultado con `docker compose --profile dev logs seed`.
 La API del Hito 1 usa su propio catálogo simulado en memoria.
 
+## Análisis de SonarQube
+
+El análisis de calidad (DAS §7) corre en un SonarQube local, sin instalar Go ni Node:
+
+```sh
+docker compose -f docker-compose.sonar.yaml up --build analisis
+```
+
+El comando levanta SonarQube en `http://127.0.0.1:9000`, genera dentro de la imagen la
+cobertura de la API (`go test`) y de la web (Vitest), analiza el repositorio con
+`sonar-project.properties` e imprime el Quality Gate, los bugs, las vulnerabilidades, los
+security hotspots, la duplicación y la cobertura. El detalle queda en
+`http://127.0.0.1:9000/dashboard?id=formularios`. El proyecto y un token temporal se crean
+solos con la cuenta admin local; si cambiaste esa clave en la web, antepón
+`SONAR_ADMIN_PASSWORD=<clave>` al comando. Apaga SonarQube con
+`docker compose -f docker-compose.sonar.yaml down` (agrega `-v` para borrar sus datos).
+Necesita unos 3 GB de memoria y 6 GB de disco libres para Docker.
+
 ## Contrato de Usuarios y Roles (PT6)
 
 La [copia del OpenAPI](contracts/externos/usuarios-roles.yaml) corresponde a la versión
