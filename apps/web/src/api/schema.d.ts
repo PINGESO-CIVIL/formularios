@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta la auditoría de cambios
+         * @description Lista quién cambió qué y cuándo, lo más reciente primero. Solo incluye identificadores, nunca el contenido de formularios o respuestas (RF-FOR-13, RN-FOR-10).
+         */
+        get: operations["listarAuditoria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/formularios": {
         parameters: {
             query?: never;
@@ -593,6 +613,34 @@ export interface components {
              */
             version_id: string;
         };
+        ListarAuditoriaOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/ListarAuditoriaOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Desplazamiento aplicado
+             * @example 0
+             */
+            desplazamiento: number;
+            /** @description Registros de esta página, lo más reciente primero */
+            elementos: components["schemas"]["RegistroAuditoriaDTO"][] | null;
+            /**
+             * Format: int64
+             * @description Límite aplicado
+             * @example 20
+             */
+            limite: number;
+            /**
+             * Format: int64
+             * @description Cantidad total que cumple los filtros
+             * @example 7
+             */
+            total: number;
+        };
         ListarFormulariosOutputBody: {
             /**
              * Format: uri
@@ -676,6 +724,41 @@ export interface components {
              * @example 2
              */
             total: number;
+        };
+        RegistroAuditoriaDTO: {
+            /**
+             * @description Acción realizada (crear, actualizar, archivar, editar, publicar, ...)
+             * @example publicar
+             */
+            accion: string;
+            /**
+             * Format: uuid
+             * @description Claim sub de quien hizo el cambio
+             * @example 99999999-9999-4999-8999-999999999999
+             */
+            actor_id: string;
+            /**
+             * Format: date-time
+             * @description Fecha del cambio (RFC 3339)
+             * @example 2026-11-18T10:30:00Z
+             */
+            ocurrido_en: string;
+            /**
+             * @description Tipo de recurso afectado (formulario, version, respuesta)
+             * @example version
+             */
+            recurso: string;
+            /**
+             * Format: uuid
+             * @description Identificador del recurso afectado
+             * @example 20000000-0000-4000-8000-000000000001
+             */
+            recurso_id: string;
+            /**
+             * @description X-Request-Id de la petición que hizo el cambio
+             * @example 3cd65d8fdd868dd57338c86751ef495d
+             */
+            request_id?: string;
         };
         RespuestaDTO: {
             /**
@@ -849,6 +932,75 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listarAuditoria: {
+        parameters: {
+            query?: {
+                /** @description Filtra por tipo de recurso */
+                recurso?: "formulario" | "version" | "respuesta";
+                /** @description Filtra por el identificador del recurso */
+                recurso_id?: string;
+                /** @description Filtra por quien hizo el cambio */
+                actor_id?: string;
+                /** @description Filtra por acción */
+                accion?: string;
+                /** @description Cantidad máxima de resultados por página */
+                limite?: number;
+                /** @description Cantidad de registros a omitir */
+                desplazamiento?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListarAuditoriaOutputBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listarFormularios: {
         parameters: {
             query?: {

@@ -35,6 +35,7 @@ type RouterDeps struct {
 	Autenticador Autenticador // si es nil, modo Hito 1 sin validación JWT (el issue #7 inyecta JWKS)
 	Respuestas   service.ServicioRespuestas
 	Formularios  service.ServicioFormularios
+	Auditoria    service.ServicioAuditoria
 }
 
 // NewRouter construye el manejador HTTP completo del servicio, con X-Request-Id y log
@@ -97,6 +98,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 
 	registrarFormularios(api, deps.Formularios)
 	registrarRespuestas(api, deps.Respuestas)
+	registrarConsultaAuditoria(api, deps.Auditoria)
 
 	return r, api
 }

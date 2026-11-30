@@ -18,6 +18,7 @@ type Querier interface {
 	// Toma el candado de fila del formulario para serializar la creación de versiones
 	// (RN-FOR-03) y leer su estado sin carreras.
 	BloquearFormulario(ctx context.Context, id string) (string, error)
+	ContarAuditoria(ctx context.Context, arg ContarAuditoriaParams) (int64, error)
 	ContarFormularios(ctx context.Context, arg ContarFormulariosParams) (int64, error)
 	ContarVersiones(ctx context.Context, arg ContarVersionesParams) (int64, error)
 	// Formularios y versiones (RF-FOR-01 a 06). Las reglas de negocio viven en el service;
@@ -25,6 +26,9 @@ type Querier interface {
 	// (WHERE estado = ..., FOR UPDATE), respaldadas por los índices únicos de las migraciones.
 	CrearFormulario(ctx context.Context, arg CrearFormularioParams) error
 	CrearVersion(ctx context.Context, arg CrearVersionParams) error
+	// Consulta paginada (RF-FOR-13), lo más reciente primero. El id interno (bigint) solo
+	// desempata el orden: no se expone en la API.
+	ListarAuditoria(ctx context.Context, arg ListarAuditoriaParams) ([]ListarAuditoriaRow, error)
 	ListarFormularios(ctx context.Context, arg ListarFormulariosParams) ([]ListarFormulariosRow, error)
 	ListarVersiones(ctx context.Context, arg ListarVersionesParams) ([]VersionesFormulario, error)
 	ObtenerFormulario(ctx context.Context, id string) (ObtenerFormularioRow, error)
