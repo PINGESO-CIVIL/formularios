@@ -69,6 +69,23 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+  sonarqube:
+    name: SonarQube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
+      - name: Cache SonarQube packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
   imagen:
     needs: [calidad, seguridad]
     runs-on: ubuntu-24.04
@@ -102,3 +119,4 @@ jobs:
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               "goodwithtech/dockle:$DOCKLE_VERSION" --exit-code 1 --exit-level warn "$imagen"
           done
+  
