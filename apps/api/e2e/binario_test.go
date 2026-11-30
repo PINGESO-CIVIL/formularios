@@ -15,7 +15,7 @@ import (
 )
 
 // iniciarBinario arranca una API instrumentada por escenario para aislar su estado.
-func iniciarBinario(t *testing.T, binario string) *cliente {
+func iniciarBinario(t *testing.T, binario, urlJWKS, token string) *cliente {
 	t.Helper()
 	base := os.Getenv("TEST_DATABASE_URL")
 	require.NotEmpty(t, base, "TEST_DATABASE_URL es obligatorio para ejecutar la API")
@@ -34,7 +34,7 @@ func iniciarBinario(t *testing.T, binario string) *cliente {
 		fmt.Sprintf("API_PORT=%d", puerto),
 		"API_ENV=test",
 		"DATABASE_URL="+base,
-		"AUTH_JWKS_URL=http://127.0.0.1:0/.well-known/jwks.json",
+		"AUTH_JWKS_URL="+urlJWKS,
 		"FRONTEND_URL=http://localhost:5140",
 		"TZ=UTC",
 	)
@@ -95,7 +95,7 @@ func iniciarBinario(t *testing.T, binario string) *cliente {
 			if err == nil {
 				_ = resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
-					return &cliente{t: t, url: url, c: httpCliente}
+					return &cliente{t: t, url: url, c: httpCliente, token: token}
 				}
 			}
 		}

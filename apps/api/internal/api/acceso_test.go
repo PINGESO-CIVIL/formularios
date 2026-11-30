@@ -11,10 +11,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/pruebajwt"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
@@ -104,6 +106,122 @@ func TestExtraerTokenPeticion(t *testing.T) {
 	reqBearerVacio := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/respuestas", nil)
 	reqBearerVacio.Header.Set("Authorization", "Bearer   ")
 	assert.Empty(t, ExtraerTokenPeticion(reqBearerVacio))
+
+	reqCookie.Header.Set("Authorization", " ")
+	assert.Empty(t, ExtraerTokenPeticion(reqCookie), "una cabecera vacía no habilita la cookie")
+	reqCookie.Header.Add("Authorization", "Bearer tok-header")
+	assert.Empty(t, ExtraerTokenPeticion(reqCookie), "dos cabeceras no identifican una credencial única")
+}
+
+// La matriz fija el permiso esperado de cada par método/ruta y lo comprueba por HTTP
+// con JWT firmados. Los handlers sin servicios responden 503 después de la autorización.
+func TestMatrizAccesoPorOperacionConJWT(t *testing.T) {
+	emisor := pruebajwt.Nuevo(t, "matriz")
+	jwks := httptest.NewServer(emisor)
+	t.Cleanup(jwks.Close)
+	router, hum := servidor(RouterDeps{
+		Metrics:      prometheus.NewRegistry(),
+		Autenticador: NuevoAutenticadorJWKS(jwks.URL),
+	})
+
+	const formularios = "/api/formularios"
+	const respuestas = "/api/respuestas"
+	const formulario = formularios + "/{id}"
+	const versiones = formulario + "/versiones"
+	const version = versiones + "/{version_id}"
+	const respuesta = respuestas + "/{id}"
+	const id = "10000000-0000-4000-8000-000000000001"
+	casos := []struct {
+		metodo, ruta, permiso, alternativo string
+		cuerpo                             any
+	}{
+		{http.MethodGet, "/healthz", permisoPublico, "", nil},
+		{http.MethodGet, "/readyz", permisoPublico, "", nil},
+		{http.MethodGet, "/metrics", permisoPublico, "", nil},
+		{http.MethodGet, formularios, permisoAutenticado, "", nil},
+		{http.MethodPost, formularios, permisoFormulariosAdministrar, "", map[string]any{"nombre": "Prueba"}},
+		{http.MethodGet, formulario, permisoAutenticado, "", nil},
+		{http.MethodPatch, formulario, permisoFormulariosAdministrar, "", map[string]any{"nombre": "Prueba"}},
+		{http.MethodPost, formulario + "/archivar", permisoFormulariosAdministrar, "", nil},
+		{http.MethodGet, versiones, permisoAutenticado, "", nil},
+		{http.MethodPost, versiones, permisoFormulariosAdministrar, "", nil},
+		{http.MethodGet, version, permisoAutenticado, "", nil},
+		{http.MethodPut, version, permisoFormulariosAdministrar, "", map[string]any{"esquema": map[string]any{"type": "object"}}},
+		{http.MethodPost, version + "/publicar", permisoFormulariosAdministrar, "", nil},
+		{http.MethodGet, respuestas, permisoRespuestasOperar, permisoRespuestasAdministrar, nil},
+		{http.MethodPost, respuestas, permisoRespuestasOperar, "", map[string]any{"formulario_id": id, "version_id": id, "datos": map[string]any{}}},
+		{http.MethodGet, respuesta, permisoRespuestasOperar, permisoRespuestasAdministrar, nil},
+		{http.MethodPut, respuesta, permisoRespuestasOperar, "", map[string]any{"datos": map[string]any{}}},
+		{http.MethodPost, respuesta + "/enviar", permisoRespuestasOperar, "", map[string]any{}},
+	}
+
+	contrato := make(map[string]*huma.Operation)
+	for ruta, item := range hum.OpenAPI().Paths {
+		for metodo, op := range map[string]*huma.Operation{
+			http.MethodGet: item.Get, http.MethodPost: item.Post, http.MethodPut: item.Put,
+			http.MethodPatch: item.Patch, http.MethodDelete: item.Delete, http.MethodHead: item.Head,
+			http.MethodOptions: item.Options, http.MethodTrace: item.Trace,
+		} {
+			if op != nil {
+				contrato[metodo+" "+ruta] = op
+			}
+		}
+	}
+
+	claimsSinPermiso := pruebajwt.Claims(subSinPermisos)
+	claimsSinPermiso["roles"] = []string{"administrador"}
+	credenciales := []struct {
+		nombre, token, permiso string
+		valida                 bool
+	}{
+		{"sin JWT", "", "", false},
+		{"JWT inválido", "token-malformado", "", false},
+		{"rol sin permisos", emisor.Firmar(t, claimsSinPermiso), "", true},
+		{"administrar formularios", emisor.Firmar(t, pruebajwt.Claims(subSoloFormAdmin, permisoFormulariosAdministrar)), permisoFormulariosAdministrar, true},
+		{"operar respuestas", emisor.Firmar(t, pruebajwt.Claims(subOperadorA, permisoRespuestasOperar)), permisoRespuestasOperar, true},
+		{"administrar respuestas", emisor.Firmar(t, pruebajwt.Claims(subAdminResp, permisoRespuestasAdministrar)), permisoRespuestasAdministrar, true},
+	}
+	for _, caso := range casos {
+		nombre := caso.metodo + " " + caso.ruta
+		op := contrato[nombre]
+		require.NotNil(t, op, "%s debe estar en OpenAPI", nombre)
+		delete(contrato, nombre)
+		assert.Equal(t, caso.permiso, op.Extensions[extensionPermiso], nombre)
+		alternativo, _ := op.Extensions[extensionPermisoAlternativo].(string)
+		assert.Equal(t, caso.alternativo, alternativo, nombre)
+		ruta := strings.NewReplacer("{id}", id, "{version_id}", id).Replace(caso.ruta)
+		for _, cred := range credenciales {
+			t.Run(nombre+"/"+cred.nombre, func(t *testing.T) {
+				esperado := http.StatusServiceUnavailable
+				switch {
+				case caso.permiso == permisoPublico:
+					esperado = http.StatusOK
+				case !cred.valida:
+					esperado = http.StatusUnauthorized
+				case caso.permiso != permisoAutenticado && cred.permiso != caso.permiso &&
+					(caso.alternativo == "" || cred.permiso != caso.alternativo):
+					esperado = http.StatusForbidden
+				}
+				rec := hacerPeticionConCredencial(router, caso.metodo, ruta, cred.token, "", caso.cuerpo)
+				require.Equal(t, esperado, rec.Code, rec.Body.String())
+				if esperado >= 400 {
+					assert.Contains(t, rec.Header().Get("Content-Type"), tipoContenidoProblema)
+				}
+				if esperado == http.StatusUnauthorized {
+					assert.Equal(t, "Bearer", rec.Header().Get("WWW-Authenticate"))
+				}
+				if esperado == http.StatusServiceUnavailable {
+					assert.Contains(t, rec.Body.String(), "no está disponible", "debe llegar al handler sin servicio")
+					assert.NotContains(t, rec.Body.String(), "identidad", "el JWT debe haberse validado")
+				}
+			})
+		}
+	}
+	require.Empty(t, contrato, "agrega las operaciones nuevas a la matriz de acceso")
+
+	rec := hacerPeticionConCredencial(router, http.MethodGet, formularios, "", credenciales[2].token, nil)
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code, "una cookie con JWT válido autentica al usuario")
+	assert.NotContains(t, rec.Body.String(), "identidad")
 }
 
 // MF-04, MF-10, MF-12 y MF-41: matriz de acceso por permiso (nunca por nombre de rol).
