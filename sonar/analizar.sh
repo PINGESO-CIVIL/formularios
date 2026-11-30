@@ -1,8 +1,10 @@
 #!/bin/sh
 # Corre dentro del servicio "analisis" de docker-compose.sonar.yaml: crea el proyecto y un
-# token temporal en el SonarQube local, analiza el repo (con las coberturas que generó la
-# imagen) e imprime el Quality Gate y las métricas. El token se revoca al terminar.
+# token temporal en el SonarQube local, genera la cobertura E2E de Go y analiza ambos
+# reportes. El token se revoca al terminar.
 set -eu
+
+sh scripts/cobertura-api.sh
 
 url="${SONAR_HOST_URL:-http://sonarqube:9000}"
 clave=$(sed -n 's/^sonar.projectKey=//p' sonar-project.properties | tr -d '\r')
@@ -27,11 +29,12 @@ token=$(api -X POST "$url/api/user_tokens/generate" -d "name=$nombre_token" \
   sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 trap 'api -X POST "$url/api/user_tokens/revoke" -d "name=$nombre_token" >/dev/null 2>&1 || true' EXIT
 
+echo "Detalle: http://127.0.0.1:9000/dashboard?id=$clave"
 SONAR_TOKEN="$token" sonar-scanner \
   -Dsonar.host.url="$url" \
   -Dsonar.scm.disabled=true \
   -Dsonar.javascript.node.maxspace=1024 \
-  -Dsonar.qualitygate.wait=true || true
+  -Dsonar.qualitygate.wait=true
 
 echo
 echo "================ Resultado de $clave ================"
@@ -40,5 +43,4 @@ api "$url/api/qualitygates/project_status?projectKey=$clave" |
 echo
 api "$url/api/measures/component?component=$clave&metricKeys=bugs,vulnerabilities,security_hotspots,duplicated_lines_density,coverage" |
   tr '{' '\n' | sed -n 's/.*"metric":"\([a-z_]*\)","value":"\([^"]*\)".*/  \1: \2/p'
-echo
-echo "Detalle: http://127.0.0.1:9000/dashboard?id=$clave"
+printf '\n'

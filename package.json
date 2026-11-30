@@ -14,6 +14,7 @@
     "test:cobertura": "pnpm --filter @pingeso-civil/formularios-ui test:cobertura",
     "test:api:cobertura": "cd apps/api && go test -count=1 -coverprofile=coverage.out ./...",
     "test:e2e:api": "cd apps/api && go test -v ./e2e/...",
+    "test:e2e:api:cobertura": "sh scripts/cobertura-api.sh",
     "codegen": "pnpm codegen:api && pnpm --filter @pingeso-civil/formularios-ui codegen && pnpm codegen:usuarios-roles",
     "codegen:api": "cd apps/api && go run ./cmd/api openapi ../../contracts/openapi.yaml",
     "codegen:usuarios-roles": "pnpm codegen:usuarios-roles:go && pnpm --filter @pingeso-civil/formularios-ui codegen:usuarios-roles",
