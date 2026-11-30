@@ -38,8 +38,6 @@ func (id Identidad) TienePermiso(permiso string) bool {
 
 // Autenticador valida las credenciales de una petición HTTP (Authorization: Bearer o
 // cookie "sesion") y devuelve la identidad del usuario.
-// En Hito 1 puede omitirse (nil) para operar con datos simulados; el issue #7 inyecta
-// la implementación con golang-jwt/jwt/v5 y keyfunc/v3 contra AUTH_JWKS_URL.
 type Autenticador interface {
 	Autenticar(ctx context.Context, r *http.Request) (Identidad, error)
 }
@@ -66,8 +64,11 @@ func ExtraerTokenPeticion(r *http.Request) string {
 	if r == nil {
 		return ""
 	}
-	if auth := strings.TrimSpace(r.Header.Get("Authorization")); auth != "" {
-		partes := strings.SplitN(auth, " ", 2)
+	if valores := r.Header.Values("Authorization"); len(valores) != 0 {
+		if len(valores) != 1 {
+			return ""
+		}
+		partes := strings.SplitN(strings.TrimSpace(valores[0]), " ", 2)
 		if len(partes) != 2 || !strings.EqualFold(partes[0], "Bearer") {
 			return ""
 		}
@@ -107,12 +108,12 @@ func middlewareAutorizacion(humaAPI huma.API, auth Autenticador) func(ctx huma.C
 				_ = huma.WriteErr(humaAPI, ctx, http.StatusServiceUnavailable, "El servicio de identidad no está disponible temporalmente.")
 				return
 			}
-			_ = huma.WriteErr(humaAPI, ctx, http.StatusUnauthorized, "Se requiere una sesión o token válido para acceder a este recurso.")
+			rechazarCredencial(humaAPI, ctx)
 			return
 		}
 		identidad.UsuarioID = strings.TrimSpace(identidad.UsuarioID)
 		if identidad.UsuarioID == "" {
-			_ = huma.WriteErr(humaAPI, ctx, http.StatusUnauthorized, "Se requiere una sesión o token válido para acceder a este recurso.")
+			rechazarCredencial(humaAPI, ctx)
 			return
 		}
 
@@ -127,4 +128,9 @@ func middlewareAutorizacion(humaAPI huma.API, auth Autenticador) func(ctx huma.C
 
 		next(huma.WithValue(ctx, claveIdentidad{}, identidad))
 	}
+}
+
+func rechazarCredencial(api huma.API, ctx huma.Context) {
+	ctx.SetHeader("WWW-Authenticate", "Bearer")
+	_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Se requiere una sesión o token válido para acceder a este recurso.")
 }

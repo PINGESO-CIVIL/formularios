@@ -4,9 +4,9 @@ package e2e
 // proceso aparte contra una base PostgreSQL nueva y le habla por HTTP. Requiere
 // TEST_DATABASE_URL (ver internal/store/pruebapg); sin ella las pruebas se omiten.
 //
-// Cobertura: si E2E_GOCOVERDIR apunta a un directorio, el binario deja ahí sus datos de
-// cobertura; `pnpm test:e2e:api:cobertura` los convierte en apps/api/coverage.out para
-// SonarQube.
+// Cobertura: `pnpm test:e2e:api:cobertura` (scripts/cobertura-api.sh) compila la API con
+// -cover, la pasa en API_E2E_BINARIO y junta los datos en GOCOVERDIR. Esta base usa ese
+// mismo binario y ese mismo directorio, así su cobertura llega a apps/api/coverage.out.
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,8 +31,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/pruebajwt"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/pruebapg"
 )
+
+// actorGolden es el sub del JWT de prueba con que el escenario hace los cambios.
+const actorGolden = "7a1c2e9d-3b4f-4c5a-8d6e-0f1a2b3c4d5e"
 
 var actualizarGolden = flag.Bool("actualizar", false, "reescribe los archivos golden de e2e/testdata")
 
@@ -51,9 +56,13 @@ func TestMain(m *testing.M) {
 	os.Exit(codigo)
 }
 
-// binarioAPI compila cmd/api con -cover una sola vez por ejecución de las pruebas.
+// binarioAPI usa el binario de API_E2E_BINARIO o, si no viene, compila cmd/api con -cover
+// una sola vez por ejecución de las pruebas.
 func binarioAPI(t *testing.T) string {
 	t.Helper()
+	if binario := os.Getenv("API_E2E_BINARIO"); binario != "" {
+		return binario
+	}
 	compilarUnaVez.Do(func() {
 		dirBinario, errCompilar = os.MkdirTemp("", "formularios-e2e-")
 		if errCompilar != nil {
@@ -78,6 +87,7 @@ type apiReal struct {
 	url     string
 	cliente *http.Client
 	logs    *bufferSeguro
+	token   string
 }
 
 // levantarAPI arranca el binario con la configuración del DAS §5 en la zona horaria dada,
@@ -91,10 +101,15 @@ func levantarAPI(t *testing.T, zona string) *apiReal {
 	pool := pruebapg.NuevaBase(t)
 	puerto := puertoLibre(t)
 
-	dirCobertura := os.Getenv("E2E_GOCOVERDIR")
+	dirCobertura := os.Getenv("GOCOVERDIR")
 	if dirCobertura == "" {
 		dirCobertura = t.TempDir()
 	}
+
+	// JWKS de prueba (internal/pruebajwt): la API valida el JWT como con usuarios-roles.
+	emisor := pruebajwt.Nuevo(t, "e2e-golden")
+	jwks := httptest.NewServer(emisor)
+	t.Cleanup(jwks.Close)
 
 	logs := &bufferSeguro{}
 	cmd := exec.Command(binario)
@@ -102,9 +117,7 @@ func levantarAPI(t *testing.T, zona string) *apiReal {
 		"API_PORT="+puerto,
 		"API_ENV=test",
 		"DATABASE_URL="+pool.Config().ConnString(),
-		// TODO(integracion): JWKS real de usuarios-roles cuando se inyecte el validador
-		// JWT (issue #7, docs/preguntas-abiertas.md #2). Hoy la API no valida tokens.
-		"AUTH_JWKS_URL=http://127.0.0.1:1/.well-known/jwks.json",
+		"AUTH_JWKS_URL="+jwks.URL,
 		"FRONTEND_URL=http://localhost:5140",
 		"TZ="+zona,
 		"GOCOVERDIR="+dirCobertura,
@@ -130,6 +143,7 @@ func levantarAPI(t *testing.T, zona string) *apiReal {
 		url:     "http://127.0.0.1:" + puerto,
 		cliente: &http.Client{Timeout: 10 * time.Second},
 		logs:    logs,
+		token:   emisor.Firmar(t, pruebajwt.Claims(actorGolden, "formularios:administrar")),
 	}
 	a.esperarDisponible(terminado)
 	return a
@@ -181,6 +195,7 @@ func (a *apiReal) pedir(metodo, ruta, requestID string, cuerpo any) respuestaHTT
 	if requestID != "" {
 		req.Header.Set("X-Request-Id", requestID)
 	}
+	req.Header.Set("Authorization", "Bearer "+a.token)
 	resp, err := a.cliente.Do(req)
 	require.NoError(a.t, err)
 	defer resp.Body.Close()
