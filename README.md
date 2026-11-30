@@ -18,6 +18,60 @@ pnpm test:e2e:api
 
 Ejecuta `pnpm --filter @pingeso-civil/formularios-ui dev` para abrir la web. Con `VITE_MOCKS=true` la app inicia MSW en desarrollo. Para la API, levanta PostgreSQL con `docker compose up -d postgres` y ejecuta `make run` desde `apps/api`. La API expone salud en `/healthz`, disponibilidad en `/readyz` y métricas en `/metrics`.
 
+## Docker Compose
+
+`docker compose up -d --build` arranca PostgreSQL, aplica las migraciones y levanta la
+API en `http://127.0.0.1:5141` y la web en `http://localhost:5140`. Si usas `.env`, completa
+los valores de `.env.example` y conserva las credenciales con que inicializaste cualquier
+volumen PostgreSQL existente.
+
+`docker compose --profile dev up -d --build` también carga un formulario publicado de
+ejemplo en PostgreSQL. El servicio `seed` termina al completar la carga y es seguro
+ejecutarlo varias veces. Revisa el resultado con `docker compose --profile dev logs seed`.
+La API del Hito 1 usa su propio catálogo simulado en memoria.
+
+## Pruebas y cobertura en CI
+
+El job `calidad` verifica los tipos de TypeScript, ejecuta las pruebas de Go y Vitest
+y genera los dos reportes del Hito 2. Los E2E ejecutan el binario compilado con
+`go build -cover` y comprueban la conexión a un PostgreSQL de pruebas migrado antes
+de guardar `apps/api/coverage.out`. Vitest guarda `apps/web/coverage/lcov.info`.
+
+Para generar los reportes fuera de CI, ejecuta `pnpm test:cobertura` para la web.
+En Linux, macOS o WSL, define `TEST_DATABASE_URL` con una base PostgreSQL de pruebas
+ya migrada y ejecuta `pnpm test:e2e:api:cobertura` para Go.
+
+## Análisis de SonarQube del Hito 2
+
+El análisis de calidad (DAS §7) corre en un SonarQube local, sin instalar Go ni Node:
+
+```sh
+docker compose -f docker-compose.sonar.yaml run --build --rm analisis
+```
+
+Si el contenedor anterior `sonarqube-local` ocupa el puerto 9000, detenlo con
+`docker stop sonarqube-local` antes de iniciar este Compose.
+
+Compose abre SonarQube en `http://127.0.0.1:9000` y prepara su propia base PostgreSQL
+para los E2E. El contenedor de análisis genera los mismos reportes que CI y los envía
+al proyecto `formularios`. El proyecto y un token temporal se crean con la cuenta
+admin local. Si cambiaste esa clave, define `SONAR_ADMIN_PASSWORD` en tu terminal
+antes de ejecutar el comando.
+
+Para registrar la evidencia del Hito 2, abre el [panel de SonarQube](http://127.0.0.1:9000/dashboard?id=formularios)
+y revisa **New Code**. Si necesitas comparar contra `main`, registra primero un
+análisis de ese commit en el mismo proyecto y úsalo como referencia de código nuevo.
+[Configurar la referencia en SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/project-administration/adjusting-analysis/configuring-new-code-calculation).
+
+Aplica al proyecto el Quality Gate del DAS con 0 bugs, 0 vulnerabilidades, 100 % de
+hotspots revisados, duplicación menor al 3 % y cobertura de al menos 60 % en código
+nuevo. Adjunta al PR el SHA, el resultado del Quality Gate y una captura de sus
+condiciones. Las métricas globales que imprime el contenedor sirven como contexto.
+
+Para detener el ambiente de análisis, ejecuta
+`docker compose -f docker-compose.sonar.yaml down`. Los datos de SonarQube quedan
+en los volúmenes de Compose.
+
 ## Contrato de Usuarios y Roles (PT6)
 
 La [copia del OpenAPI](contracts/externos/usuarios-roles.yaml) corresponde a la versión

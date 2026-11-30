@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const moduloAPI = "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api"
+const moduloAPI = "github.com/PINGESO-CIVIL/formularios/apps/api"
 
 // MF-30 y MF-03: verificación estática de los límites de capas Clean Architecture
 // (Handler -> Service -> Store, DAS §2 y §3) y de que la API nunca importa goose.

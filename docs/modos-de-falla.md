@@ -71,6 +71,13 @@ Si el cliente de Usuarios y Roles se desincroniza del contrato copiado, el job
 El mock de Prism sirve ese mismo contrato en local, lo que permite comprobar las
 rutas del proveedor sin depender de su despliegue.
 
+### Reportes de cobertura del Hito 2
+
+Si la API instrumentada falla al arrancar, se cierra antes de volcar cobertura o no
+produce líneas ejecutadas, falla `pnpm test:e2e:api:cobertura`. CI y el análisis
+local usan ese mismo comando. El contenedor de SonarQube propaga el resultado del
+escáner y del Quality Gate para que un fallo se refleje en la ejecución local.
+
 ## 5. Cobertura de reglas de negocio (`RN-FOR` → modos de falla)
 
 Verifica el criterio de aceptación de que cada `RN-FOR` definida en
