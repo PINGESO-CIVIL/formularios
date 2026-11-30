@@ -166,6 +166,12 @@ func TestFlujoCompletoDeFormularioYVersiones(t *testing.T) {
 }
 
 func TestDatosSimuladosCoherentesConRespuestas(t *testing.T) {
+	if os.Getenv("API_E2E_BINARIO") != "" {
+		// El binario real guarda los formularios en PostgreSQL (issue #9): ya no hay
+		// catálogo simulado que comparar. Esta prueba se elimina cuando las respuestas
+		// también sean reales (issue #11).
+		t.Skip("solo aplica a los datos simulados en memoria")
+	}
 	c := nuevoCliente(t)
 
 	estado, _, lista := c.pedir(http.MethodGet, "/api/formularios?estado=activo", nil)
@@ -182,6 +188,13 @@ func TestDatosSimuladosCoherentesConRespuestas(t *testing.T) {
 
 func TestErroresDeContrato(t *testing.T) {
 	c := nuevoCliente(t)
+	// Formulario archivado propio de la prueba: funciona con datos en memoria y con
+	// PostgreSQL, sin depender de un id simulado.
+	estado, _, archivado := c.pedir(http.MethodPost, "/api/formularios", `{"nombre":"Archivado para la prueba"}`)
+	require.Equal(t, http.StatusCreated, estado)
+	idArchivado := archivado["id"].(string)
+	estado, _, _ = c.pedir(http.MethodPost, "/api/formularios/"+idArchivado+"/archivar", nil)
+	require.Equal(t, http.StatusOK, estado)
 	casos := []struct {
 		nombre, metodo, ruta string
 		cuerpo               any
@@ -201,7 +214,7 @@ func TestErroresDeContrato(t *testing.T) {
 		{"esquema enorme", http.MethodPut,
 			"/api/formularios/" + memoria.IDFormularioEncuesta + "/versiones/" + memoria.IDBorradorEncuesta,
 			[]byte(`{"esquema":{"type":"object","description":"` + strings.Repeat("x", 300*1024) + `"}}`), http.StatusRequestEntityTooLarge},
-		{"archivado no admite versiones", http.MethodPost, "/api/formularios/" + memoria.IDFormularioArchivado + "/versiones", nil, http.StatusConflict},
+		{"archivado no admite versiones", http.MethodPost, "/api/formularios/" + idArchivado + "/versiones", nil, http.StatusConflict},
 	}
 	for _, caso := range casos {
 		t.Run(caso.nombre, func(t *testing.T) {
