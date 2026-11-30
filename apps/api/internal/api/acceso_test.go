@@ -153,6 +153,7 @@ func TestMatrizAccesoPorOperacionConJWT(t *testing.T) {
 		{http.MethodGet, respuesta, permisoRespuestasOperar, permisoRespuestasAdministrar, nil},
 		{http.MethodPut, respuesta, permisoRespuestasOperar, "", map[string]any{"datos": map[string]any{}}},
 		{http.MethodPost, respuesta + "/enviar", permisoRespuestasOperar, "", map[string]any{}},
+		{http.MethodGet, "/api/auditoria", permisoFormulariosAdministrar, "", nil},
 	}
 
 	contrato := make(map[string]*huma.Operation)

@@ -91,6 +91,7 @@ func levantarServidor(ctx context.Context) error {
 	// datos simulados en memoria hasta el issue #11.
 	servicioFormularios := service.NuevoServicioFormularios(store.NuevoRepositorioFormularios(pool))
 	servicioRespuestas := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+	servicioAuditoria := service.NuevoServicioAuditoria(store.NuevoRepositorioAuditoria(pool))
 
 	router := httpadapter.NewRouter(httpadapter.RouterDeps{
 		Readiness:    []httpadapter.ReadinessCheck{{Name: "postgres", Check: pool.Ping}},
@@ -100,6 +101,7 @@ func levantarServidor(ctx context.Context) error {
 		Autenticador: httpadapter.NuevoAutenticadorJWKS(cfg.AuthJWKSURL),
 		Respuestas:   servicioRespuestas,
 		Formularios:  servicioFormularios,
+		Auditoria:    servicioAuditoria,
 	})
 
 	srv := &http.Server{
