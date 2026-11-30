@@ -13,6 +13,7 @@
 # Backend
 apps/api/bin/
 apps/api/coverage.out
+apps/api/.cobertura-e2e/
 apps/api/.data/
 
 # Frontend

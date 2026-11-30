@@ -15,7 +15,7 @@ ENV VITE_MOCKS=$VITE_MOCKS
 RUN pnpm --filter @pingeso-civil/formularios-ui build
 
 # 2. Compilación del spa-server
-FROM --platform=$BUILDPLATFORM golang:1.26.5-alpine3.23@sha256:622e56dbc11a8cfe87cafa2331e9a201877271cbff918af53d3be315f3da88cc AS servidor
+FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine3.23@sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a AS servidor
 WORKDIR /src
 COPY apps/web/servidor/ ./
 ARG TARGETOS TARGETARCH
