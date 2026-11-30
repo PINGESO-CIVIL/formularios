@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -14,25 +15,37 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "github.com/PINGESO-CIVIL/formularios/apps/api/internal/api"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/pruebajwt"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
-// cliente envuelve un servidor de prueba con el router real y datos simulados en memoria.
+// cliente envuelve el servidor HTTP usado por cada escenario.
 type cliente struct {
-	t   *testing.T
-	url string
-	c   *http.Client
+	t     *testing.T
+	url   string
+	c     *http.Client
+	token string
 }
+
+const actorE2E = "e9bfeb73-45d0-45fe-9528-0a0f1959d855"
 
 func nuevoCliente(t *testing.T) *cliente {
 	t.Helper()
+	emisor := pruebajwt.Nuevo(t, "e2e-local")
+	jwks := httptest.NewServer(emisor)
+	t.Cleanup(jwks.Close)
+	token := emisor.Firmar(t, pruebajwt.Claims(actorE2E, "formularios:administrar"))
+	if binario := os.Getenv("API_E2E_BINARIO"); binario != "" {
+		return iniciarBinario(t, binario, jwks.URL, token)
+	}
 	srv := httptest.NewServer(api.NewRouter(api.RouterDeps{
-		Metrics:     prometheus.NewRegistry(),
-		Formularios: service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios()),
+		Metrics:      prometheus.NewRegistry(),
+		Autenticador: api.NuevoAutenticadorJWKS(jwks.URL),
+		Formularios:  service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios()),
 	}))
 	t.Cleanup(srv.Close)
-	return &cliente{t: t, url: srv.URL, c: srv.Client()}
+	return &cliente{t: t, url: srv.URL, c: srv.Client(), token: token}
 }
 
 // pedir envía cuerpo (string JSON o nil) y devuelve estado, Content-Type y el JSON decodificado.
@@ -48,6 +61,9 @@ func (c *cliente) pedir(metodo, ruta string, cuerpo any) (int, string, map[strin
 	}
 	req, err := http.NewRequestWithContext(c.t.Context(), metodo, c.url+ruta, lector)
 	require.NoError(c.t, err)
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	if lector != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -71,6 +87,7 @@ func TestFlujoCompletoDeFormularioYVersiones(t *testing.T) {
 		`{"nombre":"Inspección de bodega","categoria":"checklist","etiquetas":["bodega"]}`)
 	require.Equal(t, http.StatusCreated, estado, f)
 	assert.Equal(t, "activo", f["estado"])
+	assert.Equal(t, actorE2E, f["creado_por"])
 	assert.NotContains(t, f, "version_vigente", "sin versiones publicadas no hay vigente")
 	base := "/api/formularios/" + f["id"].(string)
 
