@@ -95,6 +95,26 @@ Los mocks de los endpoints de Formularios siguen disponibles mediante MSW.
 En el contrato de Formularios, `x-permiso` documenta el permiso principal de cada
 operación. Las dos lecturas de respuestas también publican `x-permiso-alternativo`
 con `respuestas:administrar`, que amplía la lectura a respuestas de cualquier
-usuario. H1 solo publica estos metadatos. El control efectivo de acceso corresponde a H2.
+usuario.
+
+La API acepta el JWT RS256 de Usuarios y Roles por `Authorization: Bearer` o por
+la cookie `sesion`. Configura `AUTH_JWKS_URL` con su endpoint `/.well-known/jwks.json`.
+La API verifica el emisor `pingeso-identidad`, la audiencia `pingeso`, la expiración
+y el identificador de usuario. Las operaciones protegidas responden `401` por una
+credencial inválida, `403` por permisos insuficientes y `503` si necesitan una llave
+que el proveedor no puede entregar. Cada consulta al JWKS tiene un límite de 5 segundos.
+
+### Permisos de Formularios en PT6
+
+| Permiso                   | Operaciones                                                          |
+| ------------------------- | -------------------------------------------------------------------- |
+| `formularios:administrar` | Crear, modificar y archivar formularios, editar y publicar versiones |
+| `respuestas:operar`       | Crear, editar, enviar y consultar respuestas propias                 |
+| `respuestas:administrar`  | Listar y consultar respuestas de cualquier usuario                   |
+
+Los administradores de PT6 pueden asignar estos permisos externos creando o
+editando roles en `/api/roles`. En desarrollo, sirven también como
+`permisos_extra` de `POST /api/dev/tokens`. La incorporación al catálogo como
+permisos publicados depende de PT6 y queda registrada en la pregunta abierta 3.
 
 Consulta [el DAS](docs/referencia/das.md) y [ADR-0004](docs/adr/ADR-0004-adopcion-das.md) para la estructura y los criterios del curso.

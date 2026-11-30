@@ -183,9 +183,11 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		DefaultStatus: http.StatusCreated,
 		Errors:        errListado,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *CrearFormularioInput) (*FormularioOutput, error) {
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		f, err := svc.CrearFormulario(ctx, service.CrearFormularioEntrada{
 			Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
 			Categoria: in.Body.Categoria, Etiquetas: in.Body.Etiquetas,
+			ActorID: identidad.UsuarioID,
 		})
 		return salidaFormulario(f, err)
 	}))
@@ -236,9 +238,11 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagFormularios},
 		Errors:      errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *ActualizarFormularioInput) (*FormularioOutput, error) {
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		return salidaFormulario(svc.ActualizarFormulario(ctx, service.ActualizarFormularioEntrada{
 			ID: in.ID, Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
 			Categoria: in.Body.Categoria, Etiquetas: in.Body.Etiquetas,
+			ActorID: identidad.UsuarioID,
 		}))
 	}))
 
@@ -251,7 +255,8 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagFormularios},
 		Errors:      errConsulta,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *FormularioIDInput) (*FormularioOutput, error) {
-		return salidaFormulario(svc.ArchivarFormulario(ctx, in.ID, ""))
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		return salidaFormulario(svc.ArchivarFormulario(ctx, in.ID, identidad.UsuarioID))
 	}))
 
 	huma.Register(api, conPermiso(huma.Operation{
@@ -265,7 +270,8 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		MaxBodyBytes:  maxBytesVersion,
 		Errors:        errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *CrearVersionInput) (*VersionOutput, error) {
-		entrada := service.CrearVersionEntrada{FormularioID: in.ID}
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		entrada := service.CrearVersionEntrada{FormularioID: in.ID, ActorID: identidad.UsuarioID}
 		if in.Body != nil {
 			entrada.Esquema, entrada.EsquemaUI, entrada.Notas = in.Body.Esquema, in.Body.EsquemaUI, in.Body.Notas
 		}
@@ -319,9 +325,11 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		MaxBodyBytes: maxBytesVersion,
 		Errors:       errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *EditarVersionInput) (*VersionOutput, error) {
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		return salidaVersion(svc.EditarVersion(ctx, service.EditarVersionEntrada{
 			FormularioID: in.ID, VersionID: in.VersionID,
 			Esquema: in.Body.Esquema, EsquemaUI: in.Body.EsquemaUI, Notas: in.Body.Notas,
+			ActorID: identidad.UsuarioID,
 		}))
 	}))
 
@@ -334,7 +342,8 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagVersiones},
 		Errors:      errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *VersionIDInput) (*VersionOutput, error) {
-		return salidaVersion(svc.PublicarVersion(ctx, in.ID, in.VersionID, ""))
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		return salidaVersion(svc.PublicarVersion(ctx, in.ID, in.VersionID, identidad.UsuarioID))
 	}))
 
 	documentar422(api, http.MethodPut, "/api/formularios/{id}/versiones/{version_id}",

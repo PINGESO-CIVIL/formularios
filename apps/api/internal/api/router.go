@@ -32,7 +32,7 @@ type RouterDeps struct {
 	Metrics      prometheus.Gatherer
 	PublicarDocs bool         // true en dev y test: monta /api/docs y /api/openapi
 	Logger       *slog.Logger // si es nil, no se registran las peticiones
-	Autenticador Autenticador // si es nil, modo Hito 1 sin validación JWT (el issue #7 inyecta JWKS)
+	Autenticador Autenticador // cmd/api siempre lo configura. Los tests de handlers pueden omitirlo.
 	Respuestas   service.ServicioRespuestas
 	Formularios  service.ServicioFormularios
 }
@@ -57,7 +57,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 		"dinámicos, versiones publicadas y recolección de respuestas.\n\n" +
 		"Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). " +
 		"Para leer respuestas propias basta el permiso principal, mientras que el permiso alternativo autoriza a leer las de cualquier usuario. " +
-		"La validación de JWT y los rechazos 401/403 se implementan en el Hito 2. " +
+		"Las operaciones protegidas validan el JWT de Usuarios y Roles. Las credenciales inválidas responden 401 y la falta de permisos responde 403. " +
 		"Los errores siguen RFC 9457 (`application/problem+json`)."
 	cfg.DocsPath = ""
 	cfg.OpenAPIPath = ""
