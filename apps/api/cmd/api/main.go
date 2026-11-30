@@ -98,6 +98,7 @@ func levantarServidor(ctx context.Context) error {
 		Metrics:      registro,
 		PublicarDocs: cfg.PublicaDocs(),
 		Logger:       logger,
+		Autenticador: httpadapter.NuevoAutenticadorJWKS(cfg.AuthJWKSURL),
 		Respuestas:   servicioRespuestas,
 		Formularios:  servicioFormularios,
 		Auditoria:    servicioAuditoria,

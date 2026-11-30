@@ -190,10 +190,12 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		DefaultStatus: http.StatusCreated,
 		Errors:        errListado,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *CrearFormularioInput) (*FormularioOutput, error) {
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		f, err := svc.CrearFormulario(ctx, service.CrearFormularioEntrada{
 			Codigo: in.Body.Codigo, Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
 			Categoria: in.Body.Categoria, Etiquetas: in.Body.Etiquetas,
-			RespuestaUnica: in.Body.RespuestaUnica, ActorID: actorDe(ctx),
+			RespuestaUnica: in.Body.RespuestaUnica,
+			ActorID:        identidad.UsuarioID,
 		})
 		return salidaFormulario(f, err)
 	}))
@@ -245,10 +247,12 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagFormularios},
 		Errors:      errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *ActualizarFormularioInput) (*FormularioOutput, error) {
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		return salidaFormulario(svc.ActualizarFormulario(ctx, service.ActualizarFormularioEntrada{
 			ID: in.ID, Nombre: in.Body.Nombre, Descripcion: in.Body.Descripcion,
 			Categoria: in.Body.Categoria, Etiquetas: in.Body.Etiquetas,
-			RespuestaUnica: in.Body.RespuestaUnica, ActorID: actorDe(ctx),
+			RespuestaUnica: in.Body.RespuestaUnica,
+			ActorID:        identidad.UsuarioID,
 		}))
 	}))
 
@@ -261,7 +265,8 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagFormularios},
 		Errors:      errConsulta,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *FormularioIDInput) (*FormularioOutput, error) {
-		return salidaFormulario(svc.ArchivarFormulario(ctx, in.ID, actorDe(ctx)))
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		return salidaFormulario(svc.ArchivarFormulario(ctx, in.ID, identidad.UsuarioID))
 	}))
 
 	huma.Register(api, conPermiso(huma.Operation{
@@ -275,7 +280,8 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		MaxBodyBytes:  maxBytesVersion,
 		Errors:        errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *CrearVersionInput) (*VersionOutput, error) {
-		entrada := service.CrearVersionEntrada{FormularioID: in.ID, ActorID: actorDe(ctx)}
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		entrada := service.CrearVersionEntrada{FormularioID: in.ID, ActorID: identidad.UsuarioID}
 		if in.Body != nil {
 			entrada.Esquema, entrada.EsquemaUI, entrada.Notas = in.Body.Esquema, in.Body.EsquemaUI, in.Body.Notas
 		}
@@ -329,10 +335,11 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		MaxBodyBytes: maxBytesVersion,
 		Errors:       errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *EditarVersionInput) (*VersionOutput, error) {
+		identidad, _ := IdentidadDesdeContexto(ctx)
 		return salidaVersion(svc.EditarVersion(ctx, service.EditarVersionEntrada{
 			FormularioID: in.ID, VersionID: in.VersionID,
 			Esquema: in.Body.Esquema, EsquemaUI: in.Body.EsquemaUI, Notas: in.Body.Notas,
-			ActorID: actorDe(ctx),
+			ActorID: identidad.UsuarioID,
 		}))
 	}))
 
@@ -345,20 +352,14 @@ func registrarFormularios(api huma.API, svc service.ServicioFormularios) {
 		Tags:        []string{tagVersiones},
 		Errors:      errMutacion,
 	}, permisoFormulariosAdministrar), disponible(svc, func(ctx context.Context, in *VersionIDInput) (*VersionOutput, error) {
-		return salidaVersion(svc.PublicarVersion(ctx, in.ID, in.VersionID, actorDe(ctx)))
+		identidad, _ := IdentidadDesdeContexto(ctx)
+		return salidaVersion(svc.PublicarVersion(ctx, in.ID, in.VersionID, identidad.UsuarioID))
 	}))
 
 	documentar422(api, http.MethodPut, "/api/formularios/{id}/versiones/{version_id}",
 		"El esquema enviado no es válido", ejemplosEsquemaInvalido())
 	documentar422(api, http.MethodPost, "/api/formularios/{id}/versiones/{version_id}/publicar",
 		"El esquema del borrador no es válido", ejemplosEsquemaInvalido())
-}
-
-// actorDe devuelve el sub del usuario autenticado, o "" mientras no haya validación JWT
-// (en ese caso el service usa el actor simulado del Hito 1).
-func actorDe(ctx context.Context) string {
-	identidad, _ := IdentidadDesdeContexto(ctx)
-	return identidad.UsuarioID
 }
 
 func salidaFormulario(f service.Formulario, err error) (*FormularioOutput, error) {
