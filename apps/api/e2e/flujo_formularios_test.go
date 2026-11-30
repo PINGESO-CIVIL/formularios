@@ -98,6 +98,18 @@ func escenarioFormularios(t *testing.T, a *apiReal) *reporte {
 	exigir(res, 422)
 	r.paso("Rechazar esquema cuya raíz no es objeto", "PUT", rutaV1, res.Estado, "errores en "+ubicaciones(res))
 
+	res = a.pedir(http.MethodPut, rutaV1, req(), map[string]any{"esquema": map[string]any{
+		"type": "object", "properties": map[string]any{"x": map[string]any{"$ref": "https://ejemplo.invalid/esquema.json"}},
+	}})
+	exigir(res, 422)
+	r.paso("Rechazar $ref externo: el servidor no descarga esquemas (MF-28)", "PUT", rutaV1, res.Estado, "errores en "+ubicaciones(res))
+
+	res = a.pedir(http.MethodPut, rutaV1, req(), map[string]any{"esquema": map[string]any{
+		"type": "object", "properties": map[string]any{"x": map[string]any{"type": "texto"}},
+	}})
+	exigir(res, 422)
+	r.paso("Rechazar esquema que no cumple JSON Schema 2020-12", "PUT", rutaV1, res.Estado, "errores en "+ubicaciones(res))
+
 	// Carrera 1: diez publicaciones simultáneas del mismo borrador (MF-20). El resultado
 	// esperado (una gana) lo fija el golden, así una regresión se ve como diferencia ahí.
 	rutaPublicar := rutaV1 + "/publicar"
