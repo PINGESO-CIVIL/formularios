@@ -4,10 +4,9 @@
 // base con nombre aleatorio por prueba, le aplica las migraciones goose de db/migrations y
 // la elimina al terminar. Sin TEST_DATABASE_URL la prueba se omite.
 //
-// Ejemplo local:
-//
-//	docker run -d --rm -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=pruebas postgres:17.11
-//	TEST_DATABASE_URL=postgres://postgres:pruebas@127.0.0.1:55432/postgres?sslmode=disable go test ./...
+// Ejemplo local: levante un postgres:17.11 desechable con usuario y clave de su elección y
+// exporte TEST_DATABASE_URL con la forma postgres://<usuario>:<clave>@127.0.0.1:<puerto>/<base>
+// antes de correr go test ./... (las credenciales nunca se escriben en el código).
 //
 // Solo lo importan pruebas: la API nunca migra al arrancar (MF-03).
 package pruebapg
