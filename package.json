@@ -1,0 +1,26 @@
+{
+  "name": "formularios",
+  "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": "22.22.0"
+  },
+  "scripts": {
+    "verify": "prettier --check . && oxlint --deny-warnings apps/web/src && pnpm verify:api",
+    "verify:api": "cd apps/api && go vet ./...",
+    "typecheck": "pnpm --filter @pingeso-civil/formularios-ui typecheck",
+    "test": "pnpm --filter @pingeso-civil/formularios-ui test",
+    "test:api": "cd apps/api && go test ./...",
+    "test:e2e:api": "cd apps/api && go test -v ./e2e/...",
+    "codegen": "pnpm codegen:api && pnpm --filter @pingeso-civil/formularios-ui codegen && pnpm codegen:usuarios-roles",
+    "codegen:api": "cd apps/api && go run ./cmd/api openapi ../../contracts/openapi.yaml",
+    "codegen:usuarios-roles": "pnpm codegen:usuarios-roles:go && pnpm --filter @pingeso-civil/formularios-ui codegen:usuarios-roles",
+    "codegen:usuarios-roles:go": "cd apps/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2 -config internal/externos/usuariosroles/oapi-codegen.yaml ../../contracts/externos/usuarios-roles.yaml"
+  },
+  "devDependencies": {
+    "lefthook": "catalog:",
+    "oxlint": "catalog:",
+    "prettier": "catalog:",
+    "prettier-plugin-tailwindcss": "catalog:"
+  }
+}

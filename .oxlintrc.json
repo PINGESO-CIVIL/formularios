@@ -1,0 +1,124 @@
+{
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/public/mockServiceWorker.js",
+    "**/src/api/schema.d.ts",
+    "**/src/api/externos/*.d.ts"
+  ],
+  "rules": {
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "localStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "name": "sessionStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "name": "fetch",
+        "message": "Prohibido por DAS §3 y §6: las peticiones HTTP solo viven en archivos *.api.ts."
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "window",
+        "property": "localStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "object": "globalThis",
+        "property": "localStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "object": "self",
+        "property": "localStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "object": "window",
+        "property": "sessionStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "object": "globalThis",
+        "property": "sessionStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "object": "self",
+        "property": "sessionStorage",
+        "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+      },
+      {
+        "object": "window",
+        "property": "fetch",
+        "message": "Prohibido por DAS §3 y §6: las peticiones HTTP solo viven en archivos *.api.ts."
+      },
+      {
+        "object": "globalThis",
+        "property": "fetch",
+        "message": "Prohibido por DAS §3 y §6: las peticiones HTTP solo viven en archivos *.api.ts."
+      },
+      {
+        "object": "self",
+        "property": "fetch",
+        "message": "Prohibido por DAS §3 y §6: las peticiones HTTP solo viven en archivos *.api.ts."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.api.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "window",
+            "property": "localStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          },
+          {
+            "object": "globalThis",
+            "property": "localStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          },
+          {
+            "object": "self",
+            "property": "localStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          },
+          {
+            "object": "window",
+            "property": "sessionStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          },
+          {
+            "object": "globalThis",
+            "property": "sessionStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          },
+          {
+            "object": "self",
+            "property": "sessionStorage",
+            "message": "Prohibido por DAS §5 (MF-44): la sesión viaja en cookie HttpOnly."
+          }
+        ]
+      }
+    }
+  ]
+}

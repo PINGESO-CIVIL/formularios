@@ -48,10 +48,8 @@ plantilla que exige el DAS.
 
 ## Desviaciones registradas
 
-- **Toolchain Go:** el DAS fija `go1.26.5`. Se usa `go1.26.11` (el mismo de
-  `usuarios-roles`), porque las versiones anteriores tienen vulnerabilidades de
-  la biblioteca estándar que bloquean govulncheck y Trivy. Requiere visto bueno
-  del jefe de proyecto.
+- **Toolchain Go:** se adopta `go1.26.5` según el DAS. Reemplazado por `go1.26.11` en
+  [`ADR-0005`](ADR-0005-toolchain-go-1-26-11.md).
 
 ## Consecuencias
 
