@@ -220,10 +220,16 @@ func traducirErrorServicio(err error) error {
 	switch {
 	case errors.Is(err, service.ErrNoEncontrada):
 		return huma.Error404NotFound("La respuesta solicitada no existe.")
+	case errors.Is(err, service.ErrFormularioNoEncontrado):
+		return huma.Error404NotFound("El formulario solicitado no existe.")
+	case errors.Is(err, service.ErrVersionNoEncontrada):
+		return huma.Error404NotFound("La versión solicitada no existe en este formulario.")
 	case errors.Is(err, service.ErrConflictoEstado):
 		return huma.Error409Conflict("La respuesta ya fue enviada y no puede modificarse.")
 	case errors.Is(err, service.ErrVersionNoPublicada):
 		return huma.Error409Conflict("Solo se puede responder sobre una versión publicada de un formulario activo.")
+	case errors.Is(err, service.ErrRespuestaUnicaDuplicada):
+		return huma.Error409Conflict("Ya existe una respuesta registrada para este usuario y sujeto en este formulario.")
 	case errors.Is(err, service.ErrSinPermiso):
 		return huma.Error403Forbidden("No tiene permiso para acceder a esta respuesta.")
 	default:
