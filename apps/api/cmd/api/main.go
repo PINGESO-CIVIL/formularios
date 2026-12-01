@@ -26,7 +26,6 @@ import (
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/config"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
-	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
 // nombreServicio identifica al servicio en los logs.
@@ -87,10 +86,10 @@ func levantarServidor(ctx context.Context) error {
 	registro := prometheus.NewRegistry()
 	registro.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
-	// Formularios y versiones persisten en PostgreSQL (issue #9). Respuestas sigue con
-	// datos simulados en memoria hasta el issue #11.
-	servicioFormularios := service.NuevoServicioFormularios(store.NuevoRepositorioFormularios(pool))
-	servicioRespuestas := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+	// Formularios, versiones, respuestas y auditoría persisten en PostgreSQL (issues #9 y #11).
+	repoFormularios := store.NuevoRepositorioFormularios(pool)
+	servicioFormularios := service.NuevoServicioFormularios(repoFormularios)
+	servicioRespuestas := service.NuevoServicioRespuestas(store.NuevoRepositorioRespuestas(pool), repoFormularios)
 	servicioAuditoria := service.NuevoServicioAuditoria(store.NuevoRepositorioAuditoria(pool))
 
 	router := httpadapter.NewRouter(httpadapter.RouterDeps{

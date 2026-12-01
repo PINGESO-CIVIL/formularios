@@ -15,6 +15,7 @@ const (
 	AccionArchivar   = "archivar"
 	AccionEditar     = "editar"
 	AccionPublicar   = "publicar"
+	AccionEnviar     = "enviar"
 )
 
 // Auditoria describe quién hizo qué sobre qué recurso. El store la escribe en la misma
