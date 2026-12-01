@@ -22,11 +22,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
-	httpadapter "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/api"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/config"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
-	postgres "github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store"
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store/memoria"
+	httpadapter "github.com/PINGESO-CIVIL/formularios/apps/api/internal/api"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/config"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
 // nombreServicio identifica al servicio en los logs.
@@ -77,7 +77,7 @@ func levantarServidor(ctx context.Context) error {
 		With("servicio", nombreServicio, "version", version)
 	slog.SetDefault(logger)
 
-	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
+	pool, err := store.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		// El error de pgx puede incluir la cadena de conexión: no se propaga.
 		return errors.New("no se pudo preparar la conexión a PostgreSQL: revise DATABASE_URL")
@@ -87,17 +87,21 @@ func levantarServidor(ctx context.Context) error {
 	registro := prometheus.NewRegistry()
 	registro.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
-	// Hito 1: datos simulados en memoria; en el Hito 2 se reemplaza por PostgreSQL.
+	// Formularios y versiones persisten en PostgreSQL (issue #9). Respuestas sigue con
+	// datos simulados en memoria hasta el issue #11.
+	servicioFormularios := service.NuevoServicioFormularios(store.NuevoRepositorioFormularios(pool))
 	servicioRespuestas := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
-	servicioFormularios := service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios())
+	servicioAuditoria := service.NuevoServicioAuditoria(store.NuevoRepositorioAuditoria(pool))
 
 	router := httpadapter.NewRouter(httpadapter.RouterDeps{
 		Readiness:    []httpadapter.ReadinessCheck{{Name: "postgres", Check: pool.Ping}},
 		Metrics:      registro,
 		PublicarDocs: cfg.PublicaDocs(),
 		Logger:       logger,
+		Autenticador: httpadapter.NuevoAutenticadorJWKS(cfg.AuthJWKSURL),
 		Respuestas:   servicioRespuestas,
 		Formularios:  servicioFormularios,
+		Auditoria:    servicioAuditoria,
 	})
 
 	srv := &http.Server{

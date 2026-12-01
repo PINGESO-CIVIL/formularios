@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta la auditoría de cambios
+         * @description Lista quién cambió qué y cuándo, lo más reciente primero. Solo incluye identificadores, nunca el contenido de formularios o respuestas (RF-FOR-13, RN-FOR-10).
+         */
+        get: operations["listarAuditoria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/formularios": {
         parameters: {
             query?: never;
@@ -281,6 +301,8 @@ export interface components {
              * @example Encuesta de satisfacción 2026
              */
             nombre?: string;
+            /** @description Cambia la regla de una o varias respuestas por sujeto para las respuestas que se inicien desde ahora */
+            respuesta_unica?: boolean;
         };
         CrearFormularioInputBody: {
             /**
@@ -294,6 +316,11 @@ export interface components {
              * @example encuesta
              */
             categoria?: string;
+            /**
+             * @description Identificador estable y único elegido por el producto, en minúsculas y guiones. No cambia después de creado
+             * @example encuesta-satisfaccion
+             */
+            codigo?: string;
             /**
              * @description Descripción opcional
              * @example Evaluación breve de una atención recibida.
@@ -311,6 +338,8 @@ export interface components {
              * @example Encuesta de satisfacción
              */
             nombre: string;
+            /** @description Si es true, cada usuario puede tener una sola respuesta por sujeto. Por defecto false: se aceptan varias */
+            respuesta_unica?: boolean;
         };
         CuerpoCrearVersion: {
             /**
@@ -471,6 +500,11 @@ export interface components {
              */
             categoria: string;
             /**
+             * @description Identificador estable elegido por el producto; se omite si no tiene
+             * @example encuesta-satisfaccion
+             */
+            codigo?: string;
+            /**
              * Format: date-time
              * @description Fecha de creación (RFC 3339)
              * @example 2026-11-18T09:00:00Z
@@ -512,6 +546,11 @@ export interface components {
              * @example Encuesta de satisfacción
              */
             nombre: string;
+            /**
+             * @description Si es true, cada usuario tiene como máximo una respuesta por sujeto; si es false, puede enviar varias
+             * @example false
+             */
+            respuesta_unica: boolean;
             /** @description Última versión publicada; se omite si aún no hay ninguna */
             version_vigente?: components["schemas"]["VersionVigenteDTO"];
         };
@@ -573,6 +612,34 @@ export interface components {
              * @example 20000000-0000-4000-8000-000000000002
              */
             version_id: string;
+        };
+        ListarAuditoriaOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/ListarAuditoriaOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Desplazamiento aplicado
+             * @example 0
+             */
+            desplazamiento: number;
+            /** @description Registros de esta página, lo más reciente primero */
+            elementos: components["schemas"]["RegistroAuditoriaDTO"][] | null;
+            /**
+             * Format: int64
+             * @description Límite aplicado
+             * @example 20
+             */
+            limite: number;
+            /**
+             * Format: int64
+             * @description Cantidad total que cumple los filtros
+             * @example 7
+             */
+            total: number;
         };
         ListarFormulariosOutputBody: {
             /**
@@ -657,6 +724,41 @@ export interface components {
              * @example 2
              */
             total: number;
+        };
+        RegistroAuditoriaDTO: {
+            /**
+             * @description Acción realizada (crear, actualizar, archivar, editar, publicar, ...)
+             * @example publicar
+             */
+            accion: string;
+            /**
+             * Format: uuid
+             * @description Claim sub de quien hizo el cambio
+             * @example 99999999-9999-4999-8999-999999999999
+             */
+            actor_id: string;
+            /**
+             * Format: date-time
+             * @description Fecha del cambio (RFC 3339)
+             * @example 2026-11-18T10:30:00Z
+             */
+            ocurrido_en: string;
+            /**
+             * @description Tipo de recurso afectado (formulario, version, respuesta)
+             * @example version
+             */
+            recurso: string;
+            /**
+             * Format: uuid
+             * @description Identificador del recurso afectado
+             * @example 20000000-0000-4000-8000-000000000001
+             */
+            recurso_id: string;
+            /**
+             * @description X-Request-Id de la petición que hizo el cambio
+             * @example 3cd65d8fdd868dd57338c86751ef495d
+             */
+            request_id?: string;
         };
         RespuestaDTO: {
             /**
@@ -830,6 +932,84 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listarAuditoria: {
+        parameters: {
+            query?: {
+                /** @description Filtra por tipo de recurso */
+                recurso?: "formulario" | "version" | "respuesta";
+                /** @description Filtra por el identificador del recurso */
+                recurso_id?: string;
+                /** @description Filtra por quien hizo el cambio */
+                actor_id?: string;
+                /** @description Filtra por acción */
+                accion?: string;
+                /** @description Cantidad máxima de resultados por página */
+                limite?: number;
+                /** @description Cantidad de registros a omitir */
+                desplazamiento?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListarAuditoriaOutputBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     listarFormularios: {
         parameters: {
             query?: {
@@ -837,6 +1017,8 @@ export interface operations {
                 estado?: "activo" | "archivado";
                 /** @description Filtra por categoría exacta */
                 categoria?: string;
+                /** @description Filtra por código exacto */
+                codigo?: string;
                 /** @description Busca en el nombre, sin distinguir mayúsculas */
                 busqueda?: string;
                 /** @description Cantidad máxima de resultados por página */
@@ -888,6 +1070,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -948,6 +1139,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1019,6 +1219,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1107,6 +1316,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
     archivarFormulario: {
@@ -1171,6 +1389,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1249,6 +1476,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1340,6 +1576,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
     obtenerVersion: {
@@ -1409,6 +1654,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1505,6 +1759,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
     publicarVersion: {
@@ -1590,6 +1853,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
     listarRespuestas: {
@@ -1654,6 +1926,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1739,6 +2020,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
     obtenerRespuesta: {
@@ -1803,6 +2093,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1894,6 +2193,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
     enviarRespuesta: {
@@ -1971,6 +2279,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

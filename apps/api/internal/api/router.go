@@ -17,7 +17,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 // ReadinessCheck verifica una dependencia (ej. base de datos) para /readyz.
@@ -32,9 +32,10 @@ type RouterDeps struct {
 	Metrics      prometheus.Gatherer
 	PublicarDocs bool         // true en dev y test: monta /api/docs y /api/openapi
 	Logger       *slog.Logger // si es nil, no se registran las peticiones
-	Autenticador Autenticador // si es nil, modo Hito 1 sin validación JWT (el issue #7 inyecta JWKS)
+	Autenticador Autenticador // cmd/api siempre lo configura. Los tests de handlers pueden omitirlo.
 	Respuestas   service.ServicioRespuestas
 	Formularios  service.ServicioFormularios
+	Auditoria    service.ServicioAuditoria
 }
 
 // NewRouter construye el manejador HTTP completo del servicio, con X-Request-Id y log
@@ -52,12 +53,12 @@ func Contrato() ([]byte, error) {
 
 func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	r := chi.NewRouter()
-	cfg := huma.DefaultConfig("ms-formularios", "0.1.0")
+	cfg := huma.DefaultConfig("formularios", "0.1.0")
 	cfg.Info.Description = "Servicio de formularios de la LPS (PT4): definición de formularios " +
 		"dinámicos, versiones publicadas y recolección de respuestas.\n\n" +
 		"Cada operación declara en `x-permiso` lo que exige (`publico`, `autenticado` o `<recurso>:<accion>`). " +
 		"Para leer respuestas propias basta el permiso principal, mientras que el permiso alternativo autoriza a leer las de cualquier usuario. " +
-		"La validación de JWT y los rechazos 401/403 se implementan en el Hito 2. " +
+		"Las operaciones protegidas validan el JWT de Usuarios y Roles. Las credenciales inválidas responden 401 y la falta de permisos responde 403. " +
 		"Los errores siguen RFC 9457 (`application/problem+json`)."
 	cfg.DocsPath = ""
 	cfg.OpenAPIPath = ""
@@ -97,6 +98,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 
 	registrarFormularios(api, deps.Formularios)
 	registrarRespuestas(api, deps.Respuestas)
+	registrarConsultaAuditoria(api, deps.Auditoria)
 
 	return r, api
 }
