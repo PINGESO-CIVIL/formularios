@@ -25,10 +25,11 @@ API en `http://127.0.0.1:5141` y la web en `http://localhost:5140`. Si usas `.en
 los valores de `.env.example` y conserva las credenciales con que inicializaste cualquier
 volumen PostgreSQL existente.
 
-`docker compose --profile dev up -d --build` también carga un formulario publicado de
-ejemplo en PostgreSQL. El servicio `seed` termina al completar la carga y es seguro
-ejecutarlo varias veces. Revisa el resultado con `docker compose --profile dev logs seed`.
-La API del Hito 1 usa su propio catálogo simulado en memoria.
+`docker compose --profile dev up -d --build` también carga en PostgreSQL un formulario
+publicado de ejemplo con una respuesta enviada (`apps/api/db/seed/demo.sql`). El servicio
+`seed` termina al completar la carga y es seguro ejecutarlo varias veces. Revisa el
+resultado con `docker compose --profile dev logs seed`. La API lee formularios, versiones y
+respuestas desde PostgreSQL, así que el ejemplo aparece en sus listados.
 
 ## Pruebas y cobertura en CI
 
