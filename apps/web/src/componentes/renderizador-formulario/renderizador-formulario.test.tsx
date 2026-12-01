@@ -15,6 +15,7 @@ import {
 import { handlers, reiniciarRespuestasSimuladas } from "@/mocks/handlers"
 import {
   RenderizadorFormulario,
+  VistaPreviaFormulario,
   VistaRenderizadorFormulario,
   type PropsWidgetCampo,
 } from "./renderizador-formulario"
@@ -386,5 +387,30 @@ describe("renderizador-formulario (Hito 1 y Hito 2)", () => {
     for (const prohibido of ["inverfit", "mad360", "gatica", "skinlaser", "to usach"]) {
       expect(serializado).not.toContain(prohibido)
     }
+  })
+
+  test("VistaPreviaFormulario renderiza campos del esquema sin llamar a la API", () => {
+    const encuesta = VERSIONES_SIMULADAS[VERSION_ENCUESTA_ID]
+    const html = renderToStaticMarkup(
+      <VistaPreviaFormulario
+        formulario={FORMULARIOS_SIMULADOS[FORMULARIO_ENCUESTA_ID]}
+        version={encuesta}
+      />,
+    )
+    expect(html).toContain("Encuesta de satisfacción")
+    expect(html).toContain("¿Cómo evalúa la atención?")
+    expect(html).toContain("Vista previa (sin envío)")
+
+    const htmlVacio = renderToStaticMarkup(
+      <VistaPreviaFormulario
+        version={{
+          ...encuesta,
+          esquema: { type: "object", properties: {} },
+          esquema_ui: {},
+        }}
+      />,
+    )
+    expect(htmlVacio).toContain("Vista previa (sin envío)")
+    expect(htmlVacio).not.toContain("<fieldset")
   })
 })

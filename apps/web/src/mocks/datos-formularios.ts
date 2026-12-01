@@ -4,6 +4,7 @@ const ACTOR_SIMULADO = "99999999-9999-4999-8999-999999999999"
 
 export const FORMULARIO_ENCUESTA_ID = "10000000-0000-4000-8000-000000000001"
 export const VERSION_ENCUESTA_ID = "20000000-0000-4000-8000-000000000001"
+export const VERSION_BORRADOR_ENCUESTA_ID = "20000000-0000-4000-8000-000000000004"
 
 export const FORMULARIO_CHECKLIST_ID = "10000000-0000-4000-8000-000000000002"
 export const VERSION_CHECKLIST_ID = "20000000-0000-4000-8000-000000000002"
@@ -320,6 +321,47 @@ export const VERSIONES_SIMULADAS: Record<string, VersionFormularioContrato> = {
         autoriza_contacto: {
           widget: "casilla",
         },
+      },
+    },
+  },
+  [VERSION_BORRADOR_ENCUESTA_ID]: {
+    id: VERSION_BORRADOR_ENCUESTA_ID,
+    formulario_id: FORMULARIO_ENCUESTA_ID,
+    numero: 2,
+    estado: "borrador",
+    notas: "Borrador editable de demostración.",
+    creado_por: ACTOR_SIMULADO,
+    creado_en: "2026-11-24T15:00:00Z",
+    esquema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      title: "Encuesta de satisfacción (borrador v2)",
+      required: ["calificacion", "canal_atencion"],
+      properties: {
+        calificacion: {
+          type: "integer",
+          title: "Calificación general",
+          minimum: 1,
+          maximum: 5,
+        },
+        canal_atencion: {
+          type: "string",
+          title: "Canal de atención",
+          enum: ["presencial", "telefonico", "en_linea"],
+        },
+        comentario: {
+          type: "string",
+          title: "Comentario adicional",
+          maxLength: 500,
+        },
+      },
+    },
+    esquema_ui: {
+      orden: ["calificacion", "canal_atencion", "comentario"],
+      campos: {
+        calificacion: { widget: "escala", etiqueta: "¿Cómo evalúa la atención?" },
+        canal_atencion: { widget: "seleccion" },
+        comentario: { widget: "area_texto" },
       },
     },
   },

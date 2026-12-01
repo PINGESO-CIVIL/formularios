@@ -139,14 +139,40 @@ export const handlers: AnyHandler[] = [
     return HttpResponse.json({ status: "ok", checks: { postgres: "ok" } })
   }),
 
-  http.get("*/api/formularios", () => {
-    const elementos = Object.values(FORMULARIOS_SIMULADOS)
-    return HttpResponse.json({
-      elementos,
-      total: elementos.length,
-      limite: 20,
-      desplazamiento: 0,
+  http.get("*/api/formularios", ({ request }) => {
+    const url = new URL(request.url)
+    const filtroEstado = url.searchParams.get("estado") ?? ""
+    const busqueda = (url.searchParams.get("busqueda") ?? "").trim().toLowerCase()
+    const limite = Number(url.searchParams.get("limite") ?? "20")
+    const desplazamiento = Number(url.searchParams.get("desplazamiento") ?? "0")
+
+    const filtrados = Object.values(FORMULARIOS_SIMULADOS).filter((f) => {
+      if (filtroEstado && f.estado !== filtroEstado) return false
+      if (busqueda && !f.nombre.toLowerCase().includes(busqueda)) return false
+      return true
     })
+
+    return HttpResponse.json({
+      elementos: filtrados.slice(desplazamiento, desplazamiento + limite),
+      total: filtrados.length,
+      limite,
+      desplazamiento,
+    })
+  }),
+
+  http.post("*/api/formularios/:id/archivar", ({ params }) => {
+    const id = String(params.id ?? "")
+    const actual = FORMULARIOS_SIMULADOS[id]
+    if (!actual) {
+      return errorProblema(404, "Not Found", "El formulario solicitado no existe.")
+    }
+    const archivado = {
+      ...actual,
+      estado: "archivado" as const,
+      actualizado_en: new Date().toISOString(),
+    }
+    FORMULARIOS_SIMULADOS[id] = archivado
+    return HttpResponse.json(archivado)
   }),
 
   http.get("*/api/formularios/:id", ({ params }) => {
@@ -188,6 +214,103 @@ export const handlers: AnyHandler[] = [
     }
 
     return HttpResponse.json(version)
+  }),
+
+  http.put("*/api/formularios/:id/versiones/:version_id", async ({ params, request }) => {
+    const formularioId = String(params.id ?? "")
+    const versionId = String(params.version_id ?? "")
+    const actual = VERSIONES_SIMULADAS[versionId]
+    if (!actual || actual.formulario_id !== formularioId) {
+      return errorProblema(
+        404,
+        "Not Found",
+        "La versión de formulario solicitada no existe.",
+      )
+    }
+    if (actual.estado === "publicada") {
+      return errorProblema(
+        409,
+        "Conflict",
+        "La versión ya fue publicada y no puede modificarse.",
+      )
+    }
+    const cuerpo = (await request.json()) as {
+      esquema: Record<string, unknown>
+      esquema_ui?: Record<string, unknown>
+      notas?: string
+    }
+    if (cuerpo.esquema?.type !== "object") {
+      return errorProblema(
+        422,
+        "Unprocessable Entity",
+        "El esquema del formulario no es válido.",
+        [
+          {
+            location: "/esquema/type",
+            message: 'La raíz del esquema debe tener "type": "object".',
+          },
+        ],
+      )
+    }
+    const actualizada = {
+      ...actual,
+      esquema: cuerpo.esquema,
+      esquema_ui: cuerpo.esquema_ui ?? {},
+      notas: cuerpo.notas ?? "",
+    }
+    VERSIONES_SIMULADAS[versionId] = actualizada
+    return HttpResponse.json(actualizada)
+  }),
+
+  http.post("*/api/formularios/:id/versiones/:version_id/publicar", ({ params }) => {
+    const formularioId = String(params.id ?? "")
+    const versionId = String(params.version_id ?? "")
+    const actual = VERSIONES_SIMULADAS[versionId]
+    if (!actual || actual.formulario_id !== formularioId) {
+      return errorProblema(
+        404,
+        "Not Found",
+        "La versión de formulario solicitada no existe.",
+      )
+    }
+    if (actual.estado === "publicada") {
+      return errorProblema(
+        409,
+        "Conflict",
+        "La versión ya fue publicada y no puede modificarse.",
+      )
+    }
+    const publicada = {
+      ...actual,
+      estado: "publicada" as const,
+      publicada_por: "99999999-9999-4999-8999-999999999999",
+      publicada_en: new Date().toISOString(),
+    }
+    VERSIONES_SIMULADAS[versionId] = publicada
+    return HttpResponse.json(publicada)
+  }),
+
+  http.get("*/api/respuestas", ({ request }) => {
+    const url = new URL(request.url)
+    const filtroEstado = url.searchParams.get("estado") ?? ""
+    const formularioId = url.searchParams.get("formulario_id") ?? ""
+    const versionId = url.searchParams.get("version_id") ?? ""
+    const limite = Number(url.searchParams.get("limite") ?? "20")
+    const desplazamiento = Number(url.searchParams.get("desplazamiento") ?? "0")
+
+    const filtradas = Array.from(respuestasEnMemoria.values()).filter((r) => {
+      if (filtroEstado && r.estado !== filtroEstado) return false
+      if (formularioId && r.formulario_id !== formularioId) return false
+      if (versionId && r.version_id !== versionId) return false
+      return true
+    })
+
+    return HttpResponse.json({
+      elementos: filtradas.slice(desplazamiento, desplazamiento + limite),
+      total: filtradas.length,
+      limite,
+      desplazamiento,
+    })
   }),
 
   http.post("*/api/respuestas", async ({ request }) => {

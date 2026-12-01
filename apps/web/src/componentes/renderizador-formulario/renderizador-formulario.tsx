@@ -1,6 +1,6 @@
-import { useId, useState, type ComponentType, type FormEvent } from "react"
+import { useId, useMemo, useState, type ComponentType, type FormEvent } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { Controller, type Control, type FieldErrors } from "react-hook-form"
+import { Controller, useForm, type Control, type FieldErrors } from "react-hook-form"
 import {
   leerEsquemaJson,
   type ErrorRespuestaAPI,
@@ -10,6 +10,8 @@ import {
   type VersionFormularioContrato,
 } from "@/api/cliente"
 import {
+  construirValoresIniciales,
+  resolverSecciones,
   useRenderizadorFormulario,
   type CampoResuelto,
   type SeccionResuelta,
@@ -730,6 +732,58 @@ function RenderizadorFormularioInterno({
       respuestaEnviada={estado.respuestaEnviada}
       manejarGuardarBorrador={estado.manejarGuardarBorrador}
       manejarEnvio={estado.manejarEnvio}
+      className={className}
+      clases={clases}
+      widgets={widgets}
+      textos={textos}
+    />
+  )
+}
+
+export interface PropsVistaPreviaFormulario {
+  formulario?: FormularioContrato
+  version: VersionFormularioContrato
+  className?: string
+  clases?: ClasesRenderizador
+  widgets?: RegistroWidgets
+  textos?: TextosRenderizador
+}
+
+/**
+ * Vista previa interactiva sin llamadas HTTP para componer desde un host junto con
+ * `EditorVersion` (vía prop `renderizarVistaPrevia`) sin acoplar microcomponentes.
+ */
+export function VistaPreviaFormulario({
+  formulario,
+  version,
+  className,
+  clases,
+  widgets,
+  textos: textosParciales,
+}: PropsVistaPreviaFormulario) {
+  const textos: Required<TextosRenderizador> = {
+    ...TEXTOS_DEFECTO,
+    enviar: "Vista previa (sin envío)",
+    ...textosParciales,
+  }
+  const esquema = useMemo(() => leerEsquemaJson(version.esquema), [version.esquema])
+  const secciones = useMemo(() => resolverSecciones(version), [version])
+  const valoresIniciales = useMemo(() => construirValoresIniciales(esquema), [esquema])
+  const { control, formState } = useForm<Record<string, unknown>>({
+    values: valoresIniciales,
+  })
+
+  return (
+    <VistaRenderizadorFormulario
+      formulario={formulario}
+      version={version}
+      secciones={secciones}
+      control={control}
+      errores={formState.errors}
+      enviando={false}
+      manejarEnvio={(evento) => {
+        evento.preventDefault()
+      }}
       className={className}
       clases={clases}
       widgets={widgets}
