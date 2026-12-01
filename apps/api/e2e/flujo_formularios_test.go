@@ -268,7 +268,7 @@ func primerID(res respuestaHTTP) any {
 // gana la carrera varía entre corridas, pero el tipo de petición no.
 func prefijoRequest(v any) string {
 	s := fmt.Sprint(v)
-	for _, p := range []string{"e2e-publicar-", "e2e-borrador-"} {
+	for _, p := range []string{"e2e-publicar-", "e2e-borrador-", "resp-e2e-ini-", "resp-e2e-env-"} {
 		if strings.HasPrefix(s, p) {
 			return p + "NN"
 		}
