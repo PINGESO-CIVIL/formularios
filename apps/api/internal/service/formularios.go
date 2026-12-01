@@ -353,6 +353,9 @@ func (s *Formularios) CrearVersion(ctx context.Context, e CrearVersionEntrada) (
 	if err := validarEsquema(nueva.Esquema); err != nil {
 		return Version{}, err
 	}
+	if err := ValidarEsquemaUI(nueva.EsquemaUI); err != nil {
+		return Version{}, err
+	}
 
 	numero, err := s.repo.SiguienteNumero(ctx, e.FormularioID)
 	if err != nil {
@@ -384,6 +387,9 @@ func (s *Formularios) EditarVersion(ctx context.Context, e EditarVersionEntrada)
 	if err := validarEsquema(e.Esquema); err != nil {
 		return Version{}, err
 	}
+	if err := ValidarEsquemaUI(e.EsquemaUI); err != nil {
+		return Version{}, err
+	}
 	actual.Esquema = e.Esquema
 	actual.EsquemaUI = e.EsquemaUI
 	if actual.EsquemaUI == nil {
@@ -402,6 +408,9 @@ func (s *Formularios) PublicarVersion(ctx context.Context, formularioID, version
 	// Meta-validación JSON Schema 2020-12, sin referencias externas y con límites de
 	// tamaño y profundidad (RN-FOR-08, issue #10).
 	if err := validarEsquema(actual.Esquema); err != nil {
+		return Version{}, err
+	}
+	if err := ValidarEsquemaUI(actual.EsquemaUI); err != nil {
 		return Version{}, err
 	}
 	instante := s.ahora()
