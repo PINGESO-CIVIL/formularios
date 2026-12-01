@@ -225,3 +225,104 @@ func TestErroresDeContrato(t *testing.T) {
 		})
 	}
 }
+
+// TestValidacionEsquemas202012 verifica RN-FOR-08 y MF-28 contra la API HTTP real
+// (tanto en memoria como en el binario compilado contra PostgreSQL).
+func TestValidacionEsquemas202012(t *testing.T) {
+	c := nuevoCliente(t)
+
+	estado, _, f := c.pedir(http.MethodPost, "/api/formularios", `{"nombre":"Validación 2020-12"}`)
+	require.Equal(t, http.StatusCreated, estado, f)
+	rutaVersiones := "/api/formularios/" + f["id"].(string) + "/versiones"
+
+	estado, _, v := c.pedir(http.MethodPost, rutaVersiones, nil)
+	require.Equal(t, http.StatusCreated, estado, v)
+	rutaBorrador := rutaVersiones + "/" + v["id"].(string)
+
+	// Esquema profundo (> 16 niveles).
+	profundo := map[string]any{"type": "string"}
+	for range 16 {
+		profundo = map[string]any{"type": "object", "properties": map[string]any{"n": profundo}}
+	}
+	cuerpoProfundo, err := json.Marshal(map[string]any{"esquema": profundo})
+	require.NoError(t, err)
+
+	rechazos := []struct {
+		nombre  string
+		cuerpo  any
+		puntero string
+	}{
+		{
+			nombre:  "ref remoto https",
+			cuerpo:  `{"esquema":{"type":"object","properties":{"a":{"$ref":"https://externo.ejemplo/a.json"}}}}`,
+			puntero: "/esquema/properties/a/$ref",
+		},
+		{
+			nombre:  "id externo",
+			cuerpo:  `{"esquema":{"$id":"https://externo.ejemplo/base.json","type":"object"}}`,
+			puntero: "/esquema/$id",
+		},
+		{
+			nombre:  "draft distinto de 2020-12",
+			cuerpo:  `{"esquema":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}}`,
+			puntero: "/esquema/$schema",
+		},
+		{
+			nombre:  "meta-esquema inválido",
+			cuerpo:  `{"esquema":{"type":"object","properties":{"edad":{"type":"integer","minimum":"no-numero"}}}}`,
+			puntero: "/esquema/properties/edad/minimum",
+		},
+		{
+			nombre:  "regex inválida",
+			cuerpo:  `{"esquema":{"type":"object","properties":{"cod":{"type":"string","pattern":"[roto"}}}}`,
+			puntero: "/esquema",
+		},
+		{
+			nombre:  "ref local inexistente",
+			cuerpo:  `{"esquema":{"type":"object","properties":{"x":{"$ref":"#/$defs/no_existe"}}}}`,
+			puntero: "/esquema",
+		},
+		{
+			nombre:  "profundidad excesiva",
+			cuerpo:  cuerpoProfundo,
+			puntero: "/esquema/",
+		},
+	}
+
+	for _, caso := range rechazos {
+		t.Run(caso.nombre, func(t *testing.T) {
+			sub := *c
+			sub.t = t
+			estado, tipo, problema := sub.pedir(http.MethodPut, rutaBorrador, caso.cuerpo)
+			require.Equal(t, http.StatusUnprocessableEntity, estado, problema)
+			assert.Contains(t, tipo, "application/problem+json")
+			errores, ok := problema["errors"].([]any)
+			require.True(t, ok)
+			require.NotEmpty(t, errores)
+			ubicacion := errores[0].(map[string]any)["location"].(string)
+			assert.True(t, strings.HasPrefix(ubicacion, caso.puntero), "ubicacion=%s esperada=%s", ubicacion, caso.puntero)
+		})
+	}
+
+	// Esquema 2020-12 válido con $defs, $ref local, if/then y formato rut.
+	esquemaValido := `{
+		"esquema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"$defs": {"rut_cl": {"type": "string", "format": "rut"}},
+			"properties": {
+				"rut": {"$ref": "#/$defs/rut_cl"},
+				"contacto": {"type": "boolean"},
+				"correo": {"type": "string", "format": "email"}
+			},
+			"required": ["rut"],
+			"if": {"required": ["contacto"], "properties": {"contacto": {"const": true}}},
+			"then": {"required": ["correo"]}
+		}
+	}`
+	estado, _, editada := c.pedir(http.MethodPut, rutaBorrador, esquemaValido)
+	require.Equal(t, http.StatusOK, estado, editada)
+	estado, _, publicada := c.pedir(http.MethodPost, rutaBorrador+"/publicar", nil)
+	require.Equal(t, http.StatusOK, estado, publicada)
+	assert.Equal(t, "publicada", publicada["estado"])
+}

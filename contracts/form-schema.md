@@ -1,8 +1,10 @@
 # Formato del esquema de formulario
 
-> **Estado:** Hito 1. El servidor valida hoy la estructura mínima (raíz objeto, hasta
-> 200 campos, cuerpo de 256 KiB como máximo). La meta-validación completa con JSON
-> Schema 2020-12 y los límites de profundidad (RN-FOR-08) llegan en el Hito 2 (issue #10).
+> **Estado:** Hito 2. El servidor compila y meta-valida cada esquema contra **JSON Schema
+> Draft 2020-12** (`apps/api/internal/service/esquema`, ver `ADR-0006`), aplicando límites
+> de tamaño (`256 KiB`), profundidad (`16` niveles), propiedades en la raíz (`200`), nodos
+> (`5000`) y bloqueo de referencias externas (`$ref` remoto). Soporta validación parcial
+> para borradores y validación completa para envíos con errores por campo en español.
 
 Cada versión de un formulario se describe con dos documentos JSON:
 

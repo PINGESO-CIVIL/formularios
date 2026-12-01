@@ -195,6 +195,38 @@ func TestEsquemaInvalidoSeRechazaPorCampo(t *testing.T) {
 	require.ErrorAs(t, err, &errVal)
 	punteros := []string{errVal.Errores[0].Puntero, errVal.Errores[1].Puntero}
 	assert.ElementsMatch(t, []string{"/esquema/type", "/esquema/properties"}, punteros)
+
+	t.Run("rechaza $ref externo (RN-FOR-08, MF-28)", func(t *testing.T) {
+		_, err := s.EditarVersion(ctx, service.EditarVersionEntrada{
+			FormularioID: memoria.IDFormularioEncuesta, VersionID: memoria.IDBorradorEncuesta,
+			Esquema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"externo": map[string]any{"$ref": "https://externo.ejemplo/esquema.json"},
+				},
+			},
+		})
+		var ev *service.ErrorValidacion
+		require.ErrorAs(t, err, &ev)
+		require.NotEmpty(t, ev.Errores)
+		assert.Equal(t, "/esquema/properties/externo/$ref", ev.Errores[0].Puntero)
+	})
+
+	t.Run("rechaza meta-esquema 2020-12 inválido", func(t *testing.T) {
+		_, err := s.EditarVersion(ctx, service.EditarVersionEntrada{
+			FormularioID: memoria.IDFormularioEncuesta, VersionID: memoria.IDBorradorEncuesta,
+			Esquema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"edad": map[string]any{"type": "integer", "minimum": "texto"},
+				},
+			},
+		})
+		var ev *service.ErrorValidacion
+		require.ErrorAs(t, err, &ev)
+		require.NotEmpty(t, ev.Errores)
+		assert.Equal(t, "/esquema/properties/edad/minimum", ev.Errores[0].Puntero)
+	})
 }
 
 func TestVersionDeOtroFormularioNoSeEncuentra(t *testing.T) {

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service/esquema"
 )
 
 // EstadoFormulario representa el ciclo de vida de un formulario.
@@ -27,9 +29,8 @@ const (
 
 // Límites de los metadatos, alineados con los CHECK de 00001_esquema_inicial.sql.
 const (
-	maxEtiquetas       = 20
-	maxLargoEtiqueta   = 40
-	maxPropiedadesRaiz = 200
+	maxEtiquetas     = 20
+	maxLargoEtiqueta = 40
 )
 
 var (
@@ -350,7 +351,7 @@ func (s *Formularios) CrearVersion(ctx context.Context, e CrearVersionEntrada) (
 	if e.Notas != nil {
 		nueva.Notas = *e.Notas
 	}
-	if err := validarEsquemaBasico(nueva.Esquema); err != nil {
+	if err := validarEsquemaFormulario(nueva.Esquema); err != nil {
 		return Version{}, err
 	}
 
@@ -381,7 +382,7 @@ func (s *Formularios) EditarVersion(ctx context.Context, e EditarVersionEntrada)
 	if err != nil {
 		return Version{}, err
 	}
-	if err := validarEsquemaBasico(e.Esquema); err != nil {
+	if err := validarEsquemaFormulario(e.Esquema); err != nil {
 		return Version{}, err
 	}
 	actual.Esquema = e.Esquema
@@ -399,9 +400,9 @@ func (s *Formularios) PublicarVersion(ctx context.Context, formularioID, version
 	if err != nil {
 		return Version{}, err
 	}
-	// Hito 1: validación estructural mínima. La meta-validación JSON Schema 2020-12 con
-	// límites de tamaño y profundidad (RN-FOR-08) llega con el issue #10.
-	if err := validarEsquemaBasico(actual.Esquema); err != nil {
+	// RN-FOR-08 / MF-28: meta-validación JSON Schema 2020-12 con límites de tamaño,
+	// profundidad y prohibición de referencias externas antes de publicar.
+	if err := validarEsquemaFormulario(actual.Esquema); err != nil {
 		return Version{}, err
 	}
 	instante := s.ahora()
@@ -456,35 +457,33 @@ func (s *Formularios) borradorEditable(ctx context.Context, formularioID, versio
 	return v, nil
 }
 
-// validarEsquemaBasico exige que el esquema describa un objeto con propiedades.
-func validarEsquemaBasico(esquema map[string]any) error {
-	var errores []ErrorCampo
-	if tipo, _ := esquema["type"].(string); tipo != "object" {
-		errores = append(errores, ErrorCampo{
-			Puntero: "/esquema/type",
-			Mensaje: `La raíz del esquema debe tener "type": "object".`,
-			Valor:   esquema["type"],
-		})
-	}
-	if props, existe := esquema["properties"]; existe {
-		mapa, ok := props.(map[string]any)
-		switch {
-		case !ok:
-			errores = append(errores, ErrorCampo{
-				Puntero: "/esquema/properties",
-				Mensaje: "Las propiedades del esquema deben ser un objeto.",
-			})
-		case len(mapa) > maxPropiedadesRaiz:
-			errores = append(errores, ErrorCampo{
-				Puntero: "/esquema/properties",
-				Mensaje: fmt.Sprintf("El esquema no puede tener más de %d campos en la raíz.", maxPropiedadesRaiz),
-			})
-		}
-	}
-	if len(errores) > 0 {
-		return &ErrorValidacion{Detalle: "El esquema del formulario no es válido.", Errores: errores}
+// validarEsquemaFormulario compila y meta-valida el esquema con JSON Schema Draft 2020-12,
+// aplicando límites de tamaño, profundidad y bloqueo de referencias externas (RN-FOR-08, MF-28).
+func validarEsquemaFormulario(definicion map[string]any) error {
+	if _, err := esquema.Compilar(definicion); err != nil {
+		return traducirErrorEsquema(err)
 	}
 	return nil
+}
+
+// traducirErrorEsquema adapta los errores del paquete esquema al tipo ErrorValidacion del servicio.
+func traducirErrorEsquema(err error) error {
+	var errVal *esquema.ErrorValidacion
+	if !errors.As(err, &errVal) {
+		return err
+	}
+	errores := make([]ErrorCampo, 0, len(errVal.Errores))
+	for _, campo := range errVal.Errores {
+		errores = append(errores, ErrorCampo{
+			Puntero: campo.Puntero,
+			Mensaje: campo.Mensaje,
+			Valor:   campo.Valor,
+		})
+	}
+	return &ErrorValidacion{
+		Detalle: errVal.Detalle,
+		Errores: errores,
+	}
 }
 
 // normalizarEtiquetas recorta espacios, quita vacías y duplicadas y aplica los límites.
