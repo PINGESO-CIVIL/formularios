@@ -350,7 +350,7 @@ func (s *Formularios) CrearVersion(ctx context.Context, e CrearVersionEntrada) (
 	if e.Notas != nil {
 		nueva.Notas = *e.Notas
 	}
-	if err := validarEsquemaBasico(nueva.Esquema); err != nil {
+	if err := validarEsquema(nueva.Esquema); err != nil {
 		return Version{}, err
 	}
 
@@ -381,7 +381,7 @@ func (s *Formularios) EditarVersion(ctx context.Context, e EditarVersionEntrada)
 	if err != nil {
 		return Version{}, err
 	}
-	if err := validarEsquemaBasico(e.Esquema); err != nil {
+	if err := validarEsquema(e.Esquema); err != nil {
 		return Version{}, err
 	}
 	actual.Esquema = e.Esquema
@@ -399,9 +399,9 @@ func (s *Formularios) PublicarVersion(ctx context.Context, formularioID, version
 	if err != nil {
 		return Version{}, err
 	}
-	// Hito 1: validación estructural mínima. La meta-validación JSON Schema 2020-12 con
-	// límites de tamaño y profundidad (RN-FOR-08) llega con el issue #10.
-	if err := validarEsquemaBasico(actual.Esquema); err != nil {
+	// Meta-validación JSON Schema 2020-12, sin referencias externas y con límites de
+	// tamaño y profundidad (RN-FOR-08, issue #10).
+	if err := validarEsquema(actual.Esquema); err != nil {
 		return Version{}, err
 	}
 	instante := s.ahora()
