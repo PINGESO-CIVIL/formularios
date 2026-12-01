@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Controller, type Control, type FieldErrors } from "react-hook-form"
 import {
   leerEsquemaJson,
+  type ErrorRespuestaAPI,
   type EsquemaCampoFormulario,
   type FormularioContrato,
   type RespuestaContrato,
@@ -24,6 +25,7 @@ export interface ClasesRenderizador {
   ayuda?: string
   error?: string
   boton?: string
+  botonSecundario?: string
   estado?: string
 }
 
@@ -31,6 +33,9 @@ export interface TextosRenderizador {
   cargando?: string
   errorCarga?: string
   reintentar?: string
+  guardarBorrador?: string
+  guardandoBorrador?: string
+  borradorGuardado?: string
   enviar?: string
   enviando?: string
   envioExitoso?: string
@@ -46,6 +51,7 @@ export interface PropsWidgetCampo {
   descripcion?: string
   placeholder?: string
   obligatorio: boolean
+  deshabilitado?: boolean
   esquema: EsquemaCampoFormulario
   widget: string
   valor: unknown
@@ -65,6 +71,12 @@ export interface PropsRenderizadorFormulario {
   formularioId: string
   /** Identificador UUID de la versión publicada a renderizar. */
   versionId: string
+  /** Identificador UUID opcional de un borrador o respuesta existente a retomar. */
+  respuestaId?: string
+  /** Tipo opaco de entidad externa asociada a la respuesta (opcional). */
+  sujetoTipo?: string
+  /** Identificador opaco de entidad externa asociada a la respuesta (opcional). */
+  sujetoId?: string
   /** Identificador del usuario autenticado entregado por contexto (DAS §3). */
   usuarioId?: string
   /** Permisos del usuario autenticado entregados por contexto (DAS §3). */
@@ -77,17 +89,30 @@ export interface PropsRenderizadorFormulario {
   widgets?: RegistroWidgets
   /** Textos visibles reemplazables por props (por defecto en español). */
   textos?: TextosRenderizador
-  /** Callback opcional ejecutado al completar el envío. */
+  /** Callback opcional ejecutado al guardar un borrador en el servidor. */
+  alGuardarBorrador?: (
+    datos: Record<string, unknown>,
+    respuesta: RespuestaContrato,
+  ) => void
+  /** Callback opcional ejecutado al completar el envío definitivo. */
   alEnviar?: (datos: Record<string, unknown>, respuesta: RespuestaContrato) => void
+  /** Callback opcional ejecutado cuando el servidor devuelve errores 422 por campo. */
+  alErrorValidacion?: (
+    erroresPorCampo: Record<string, string>,
+    error: ErrorRespuestaAPI,
+  ) => void
 }
 
 const TEXTOS_DEFECTO: Required<TextosRenderizador> = {
   cargando: "Cargando formulario...",
   errorCarga: "No se pudo cargar el formulario.",
   reintentar: "Reintentar",
+  guardarBorrador: "Guardar borrador",
+  guardandoBorrador: "Guardando borrador...",
+  borradorGuardado: "Borrador guardado correctamente.",
   enviar: "Enviar respuesta",
   enviando: "Enviando...",
-  envioExitoso: "Respuesta registrada correctamente.",
+  envioExitoso: "Respuesta enviada correctamente.",
   seleccionarOpcion: "Selecciona una opción",
   campoObligatorio: "Este campo es obligatorio.",
   versionEtiqueta: "Versión",
@@ -115,7 +140,7 @@ function idsDescripcionCampo(
 const CLASE_CONTROL_BASE =
   "w-full rounded-formularios border border-borde bg-fondo px-3 py-2 text-texto " +
   "placeholder:text-texto-suave focus-visible:outline-2 focus-visible:outline-offset-1 " +
-  "focus-visible:outline-primario"
+  "focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-60"
 
 function WidgetTexto({
   id,
@@ -123,6 +148,7 @@ function WidgetTexto({
   descripcion,
   placeholder,
   obligatorio,
+  deshabilitado,
   esquema,
   widget,
   valor,
@@ -145,6 +171,7 @@ function WidgetTexto({
         value={valorCadena}
         placeholder={placeholder}
         required={obligatorio}
+        disabled={deshabilitado}
         minLength={esquema.minLength}
         maxLength={esquema.maxLength}
         aria-invalid={Boolean(error)}
@@ -164,6 +191,7 @@ function WidgetTexto({
       value={valorCadena}
       placeholder={placeholder}
       required={obligatorio}
+      disabled={deshabilitado}
       minLength={esquema.minLength}
       maxLength={esquema.maxLength}
       aria-invalid={Boolean(error)}
@@ -181,6 +209,7 @@ function WidgetNumero({
   descripcion,
   placeholder,
   obligatorio,
+  deshabilitado,
   esquema,
   valor,
   error,
@@ -203,6 +232,7 @@ function WidgetNumero({
       value={valorTexto}
       placeholder={placeholder}
       required={obligatorio}
+      disabled={deshabilitado}
       aria-invalid={Boolean(error)}
       aria-describedby={descritoPor}
       onBlur={onBlur}
@@ -217,6 +247,7 @@ function WidgetFecha({
   nombre,
   descripcion,
   obligatorio,
+  deshabilitado,
   valor,
   error,
   onChange,
@@ -233,6 +264,7 @@ function WidgetFecha({
       type="date"
       value={valorCadena}
       required={obligatorio}
+      disabled={deshabilitado}
       aria-invalid={Boolean(error)}
       aria-describedby={descritoPor}
       onBlur={onBlur}
@@ -247,6 +279,7 @@ function WidgetSeleccion({
   nombre,
   descripcion,
   obligatorio,
+  deshabilitado,
   esquema,
   valor,
   error,
@@ -265,6 +298,7 @@ function WidgetSeleccion({
       name={nombre}
       value={valorCadena}
       required={obligatorio}
+      disabled={deshabilitado}
       aria-invalid={Boolean(error)}
       aria-describedby={descritoPor}
       onBlur={onBlur}
@@ -287,6 +321,7 @@ function WidgetBooleano({
   etiqueta,
   descripcion,
   obligatorio,
+  deshabilitado,
   valor,
   error,
   onChange,
@@ -310,11 +345,12 @@ function WidgetBooleano({
         type="checkbox"
         checked={marcado}
         required={obligatorio}
+        disabled={deshabilitado}
         aria-invalid={Boolean(error)}
         aria-describedby={descritoPor}
         onBlur={onBlur}
         onChange={(evento) => onChange(evento.target.checked)}
-        className="h-4 w-4 rounded-formularios border border-borde accent-primario focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+        className="h-4 w-4 rounded-formularios border border-borde accent-primario focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-60"
       />
       <span>
         {etiqueta}
@@ -349,9 +385,13 @@ export interface PropsVistaRenderizador {
   control?: Control<Record<string, unknown>>
   valoresEstaticos?: Record<string, unknown>
   errores?: FieldErrors<Record<string, unknown>>
+  guardandoBorrador?: boolean
+  borradorGuardado?: RespuestaContrato
   enviando?: boolean
   errorEnvio?: string
+  erroresGenerales?: string[]
   respuestaEnviada?: RespuestaContrato
+  manejarGuardarBorrador?: () => void
   manejarEnvio?: (evento: FormEvent<HTMLFormElement>) => void
   className?: string
   clases?: ClasesRenderizador
@@ -370,9 +410,13 @@ export function VistaRenderizadorFormulario({
   control,
   valoresEstaticos,
   errores,
+  guardandoBorrador = false,
+  borradorGuardado,
   enviando = false,
   errorEnvio,
+  erroresGenerales = [],
   respuestaEnviada,
+  manejarGuardarBorrador,
   manejarEnvio,
   className,
   clases,
@@ -386,6 +430,8 @@ export function VistaRenderizadorFormulario({
 
   const tituloFormulario = formulario?.nombre ?? esquema.title ?? "Formulario"
   const descripcionFormulario = formulario?.descripcion || esquema.description
+  const yaEnviada = respuestaEnviada?.estado === "enviada"
+  const bloqueado = yaEnviada || enviando || guardandoBorrador
 
   const renderizarCampo = (campo: CampoResuelto) => {
     const idCampo = `${prefijoId}-${campo.nombre}`
@@ -427,6 +473,7 @@ export function VistaRenderizadorFormulario({
           descripcion={campo.descripcion}
           placeholder={campo.placeholder}
           obligatorio={campo.obligatorio}
+          deshabilitado={yaEnviada}
           esquema={campo.esquema}
           widget={campo.widget}
           valor={valor}
@@ -524,15 +571,34 @@ export function VistaRenderizadorFormulario({
           </fieldset>
         ))}
 
-        {errorEnvio ? (
-          <p
+        {errorEnvio || erroresGenerales.length > 0 ? (
+          <div
             role="alert"
             className={unirClases(
-              "rounded-formularios border border-error bg-superficie px-3 py-2 text-sm text-error",
+              "flex flex-col gap-1 rounded-formularios border border-error bg-superficie px-3 py-2 text-sm text-error",
               clases?.error,
             )}
           >
-            {errorEnvio}
+            {errorEnvio ? <p>{errorEnvio}</p> : null}
+            {erroresGenerales.length > 0 ? (
+              <ul className="list-disc pl-5 text-xs">
+                {erroresGenerales.map((detalle) => (
+                  <li key={detalle}>{detalle}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        {borradorGuardado && !yaEnviada ? (
+          <p
+            role="status"
+            className={unirClases(
+              "rounded-formularios border border-borde bg-superficie px-3 py-2 text-sm text-texto",
+              clases?.estado,
+            )}
+          >
+            {textos.borradorGuardado} (ID: {borradorGuardado.id})
           </p>
         ) : null}
 
@@ -548,10 +614,24 @@ export function VistaRenderizadorFormulario({
           </p>
         ) : null}
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-3">
+          {manejarGuardarBorrador ? (
+            <button
+              type="button"
+              onClick={manejarGuardarBorrador}
+              disabled={bloqueado}
+              className={unirClases(
+                "cursor-pointer rounded-formularios border border-borde bg-superficie px-4 py-2 text-sm font-medium text-texto transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-60",
+                clases?.botonSecundario,
+              )}
+            >
+              {guardandoBorrador ? textos.guardandoBorrador : textos.guardarBorrador}
+            </button>
+          ) : null}
+
           <button
             type="submit"
-            disabled={enviando}
+            disabled={bloqueado}
             className={unirClases(
               "cursor-pointer rounded-formularios bg-primario px-4 py-2 text-sm font-medium text-primario-contraste transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-60",
               clases?.boton,
@@ -569,18 +649,28 @@ function RenderizadorFormularioInterno({
   urlBase,
   formularioId,
   versionId,
+  respuestaId,
+  sujetoTipo,
+  sujetoId,
   className,
   clases,
   widgets,
   textos: textosParciales,
+  alGuardarBorrador,
   alEnviar,
+  alErrorValidacion,
 }: PropsRenderizadorFormulario) {
   const textos: Required<TextosRenderizador> = { ...TEXTOS_DEFECTO, ...textosParciales }
   const estado = useRenderizadorFormulario({
     urlBase,
     formularioId,
     versionId,
+    respuestaId,
+    sujetoTipo,
+    sujetoId,
+    alGuardarBorrador,
     alEnviar,
+    alErrorValidacion,
   })
 
   if (estado.cargando) {
@@ -632,9 +722,13 @@ function RenderizadorFormularioInterno({
       secciones={estado.secciones}
       control={estado.control}
       errores={estado.errores}
+      guardandoBorrador={estado.guardandoBorrador}
+      borradorGuardado={estado.borradorGuardado}
       enviando={estado.enviando}
       errorEnvio={estado.errorEnvio}
+      erroresGenerales={estado.erroresGenerales}
       respuestaEnviada={estado.respuestaEnviada}
+      manejarGuardarBorrador={estado.manejarGuardarBorrador}
       manejarEnvio={estado.manejarEnvio}
       className={className}
       clases={clases}

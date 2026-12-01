@@ -8,6 +8,9 @@ import {
 
 type NombreTemaDemo = "base" | "alterno"
 
+const FORMULARIO_SEED_ID = "d3400000-0000-4000-8000-000000000001"
+const VERSION_SEED_ID = "d3400000-0000-4000-8000-000000000002"
+
 const ESTILOS_TEMA_ALTERNO: CSSProperties = {
   "--formularios-primario": "oklch(0.48 0.14 165)",
   "--formularios-superficie": "oklch(0.96 0.015 165)",
@@ -15,14 +18,16 @@ const ESTILOS_TEMA_ALTERNO: CSSProperties = {
 } as CSSProperties
 
 /**
- * App de desarrollo local para probar los microcomponentes con MSW (DAS §3).
- * No se exporta ni se publica en el paquete npm `@pingeso-civil/formularios-ui`.
+ * App de desarrollo local para probar los microcomponentes con MSW o contra la API real
+ * vía proxy `/api` (DAS §3). No se exporta ni se publica en `@pingeso-civil/formularios-ui`.
  */
 export function AppDesarrollo() {
-  const [seleccion, setSeleccion] = useState({
-    formularioId: FORMULARIO_ENCUESTA_ID,
-    versionId: VERSION_ENCUESTA_ID,
-  })
+  const usaMocks = import.meta.env.VITE_MOCKS === "true"
+  const [seleccion, setSeleccion] = useState(
+    usaMocks
+      ? { formularioId: FORMULARIO_ENCUESTA_ID, versionId: VERSION_ENCUESTA_ID }
+      : { formularioId: FORMULARIO_SEED_ID, versionId: VERSION_SEED_ID },
+  )
   const [tema, setTema] = useState<NombreTemaDemo>("base")
 
   return (
@@ -34,54 +39,90 @@ export function AppDesarrollo() {
         <header className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold text-texto">Formularios</h1>
           <p className="text-sm text-texto-suave">
-            App de desarrollo local (Hito 1 · MSW). Permite probar el microcomponente
-            renderizador con formularios genéricos y personalización por variables CSS.
+            App de desarrollo local ({usaMocks ? "MSW" : "API real"}). Permite probar el
+            microcomponente renderizador, guardado de borrador, envío con errores 422 por
+            campo y personalización por variables CSS.
           </p>
         </header>
 
         <section
           aria-label="Controles de demostración"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-formularios border border-borde bg-fondo p-4"
+          className="flex flex-col gap-4 rounded-formularios border border-borde bg-fondo p-4"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            {LISTA_FORMULARIOS_DEMO.map(({ formulario, version }) => {
-              const activa =
-                formulario.id === seleccion.formularioId &&
-                version.id === seleccion.versionId
-              return (
-                <button
-                  key={version.id}
-                  type="button"
-                  onClick={() =>
-                    setSeleccion({
-                      formularioId: formulario.id,
-                      versionId: version.id,
-                    })
-                  }
-                  aria-pressed={activa}
-                  className={
-                    activa
-                      ? "cursor-pointer rounded-formularios bg-primario px-3 py-1.5 text-sm font-medium text-primario-contraste"
-                      : "cursor-pointer rounded-formularios border border-borde bg-superficie px-3 py-1.5 text-sm font-medium text-texto"
-                  }
-                >
-                  {formulario.nombre}
-                </button>
-              )
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {LISTA_FORMULARIOS_DEMO.map(({ formulario, version }) => {
+                const activa =
+                  formulario.id === seleccion.formularioId &&
+                  version.id === seleccion.versionId
+                return (
+                  <button
+                    key={version.id}
+                    type="button"
+                    onClick={() =>
+                      setSeleccion({
+                        formularioId: formulario.id,
+                        versionId: version.id,
+                      })
+                    }
+                    aria-pressed={activa}
+                    className={
+                      activa
+                        ? "cursor-pointer rounded-formularios bg-primario px-3 py-1.5 text-sm font-medium text-primario-contraste"
+                        : "cursor-pointer rounded-formularios border border-borde bg-superficie px-3 py-1.5 text-sm font-medium text-texto"
+                    }
+                  >
+                    {formulario.nombre}
+                  </button>
+                )
+              })}
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-texto-suave">
+              <span>Tema visual:</span>
+              <select
+                value={tema}
+                onChange={(evento) => setTema(evento.target.value as NombreTemaDemo)}
+                className="rounded-formularios border border-borde bg-fondo px-2 py-1 text-xs text-texto"
+              >
+                <option value="base">Base (por defecto)</option>
+                <option value="alterno">Alterno (variables CSS)</option>
+              </select>
+            </label>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-texto-suave">
-            <span>Tema visual:</span>
-            <select
-              value={tema}
-              onChange={(evento) => setTema(evento.target.value as NombreTemaDemo)}
-              className="rounded-formularios border border-borde bg-fondo px-2 py-1 text-xs text-texto"
-            >
-              <option value="base">Base (por defecto)</option>
-              <option value="alterno">Alterno (variables CSS)</option>
-            </select>
-          </label>
+          {!usaMocks ? (
+            <div className="grid gap-3 border-t border-borde pt-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs text-texto-suave">
+                <span>Formulario ID (UUID)</span>
+                <input
+                  type="text"
+                  value={seleccion.formularioId}
+                  onChange={(evento) =>
+                    setSeleccion((prev) => ({
+                      ...prev,
+                      formularioId: evento.target.value.trim(),
+                    }))
+                  }
+                  className="rounded-formularios border border-borde bg-fondo px-2 py-1 text-xs text-texto"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-texto-suave">
+                <span>Versión ID (UUID)</span>
+                <input
+                  type="text"
+                  value={seleccion.versionId}
+                  onChange={(evento) =>
+                    setSeleccion((prev) => ({
+                      ...prev,
+                      versionId: evento.target.value.trim(),
+                    }))
+                  }
+                  className="rounded-formularios border border-borde bg-fondo px-2 py-1 text-xs text-texto"
+                />
+              </label>
+            </div>
+          ) : null}
         </section>
 
         <RenderizadorFormulario

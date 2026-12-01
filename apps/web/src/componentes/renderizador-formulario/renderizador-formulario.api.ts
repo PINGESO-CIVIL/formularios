@@ -1,13 +1,26 @@
 import {
   crearClienteAPI,
+  parsearErrorAPI,
   type FormularioContrato,
   type RespuestaContrato,
   type VersionFormularioContrato,
 } from "@/api/cliente"
 
-export interface SolicitudEnvioSimulado {
+export interface SolicitudGuardarBorrador {
+  respuestaId?: string
   formularioId: string
   versionId: string
+  sujetoTipo?: string
+  sujetoId?: string
+  datos: Record<string, unknown>
+}
+
+export interface SolicitudEnviarRespuesta {
+  respuestaId?: string
+  formularioId: string
+  versionId: string
+  sujetoTipo?: string
+  sujetoId?: string
   datos: Record<string, unknown>
 }
 
@@ -41,7 +54,11 @@ export async function obtenerVersionFormulario(
   ])
 
   if (resVersion.error || !resVersion.data) {
-    throw new Error("No se pudo cargar la versión del formulario solicitada.")
+    throw parsearErrorAPI(
+      resVersion.response.status,
+      resVersion.error,
+      "No se pudo cargar la versión del formulario solicitada.",
+    )
   }
 
   return {
@@ -51,24 +68,124 @@ export async function obtenerVersionFormulario(
 }
 
 /**
- * Envía los datos recolectados al endpoint `POST /api/respuestas` del contrato
- * (en Hito 1 atendido por MSW en la app de desarrollo).
+ * Obtiene una respuesta existente por UUID (`GET /api/respuestas/{id}`),
+ * útil para retomar un borrador o inspeccionar una respuesta enviada.
  */
-export async function enviarRespuestaSimulada(
+export async function obtenerRespuesta(
   urlBase: string,
-  solicitud: SolicitudEnvioSimulado,
+  respuestaId: string,
 ): Promise<RespuestaContrato> {
   const cliente = crearClienteAPI(urlBase)
-  const { data, error } = await cliente.POST("/api/respuestas", {
+  const { data, error, response } = await cliente.GET("/api/respuestas/{id}", {
+    params: {
+      path: { id: respuestaId },
+    },
+  })
+
+  if (error || !data) {
+    throw parsearErrorAPI(
+      response.status,
+      error,
+      "No se pudo cargar la respuesta solicitada.",
+    )
+  }
+
+  return data
+}
+
+/**
+ * Crea un borrador (`POST /api/respuestas`) si todavía no existe uno o actualiza
+ * el borrador en curso (`PUT /api/respuestas/{id}`).
+ */
+export async function guardarBorradorRespuesta(
+  urlBase: string,
+  solicitud: SolicitudGuardarBorrador,
+): Promise<RespuestaContrato> {
+  const cliente = crearClienteAPI(urlBase)
+
+  if (solicitud.respuestaId) {
+    const { data, error, response } = await cliente.PUT("/api/respuestas/{id}", {
+      params: {
+        path: { id: solicitud.respuestaId },
+      },
+      body: {
+        datos: solicitud.datos,
+      },
+    })
+
+    if (error || !data) {
+      throw parsearErrorAPI(
+        response.status,
+        error,
+        "No se pudo guardar el borrador de la respuesta.",
+        solicitud.respuestaId,
+      )
+    }
+
+    return data
+  }
+
+  const { data, error, response } = await cliente.POST("/api/respuestas", {
     body: {
       formulario_id: solicitud.formularioId,
       version_id: solicitud.versionId,
+      sujeto_tipo: solicitud.sujetoTipo,
+      sujeto_id: solicitud.sujetoId,
       datos: solicitud.datos,
     },
   })
 
   if (error || !data) {
-    throw new Error("No se pudo enviar la respuesta del formulario.")
+    throw parsearErrorAPI(
+      response.status,
+      error,
+      "No se pudo iniciar el borrador de la respuesta.",
+    )
+  }
+
+  return data
+}
+
+/**
+ * Asegura la existencia del borrador (`POST /api/respuestas` si no existe) y ejecuta
+ * el envío definitivo contra `POST /api/respuestas/{id}/enviar`.
+ * Si el servidor rechaza con `422`, propaga `ErrorRespuestaAPI` con los errores por campo
+ * y conserva `respuestaId` para que el usuario corrija sin crear borradores duplicados.
+ */
+export async function enviarRespuestaDefinitiva(
+  urlBase: string,
+  solicitud: SolicitudEnviarRespuesta,
+): Promise<RespuestaContrato> {
+  const cliente = crearClienteAPI(urlBase)
+  let idRespuesta = solicitud.respuestaId
+
+  if (!idRespuesta) {
+    const borrador = await guardarBorradorRespuesta(urlBase, {
+      formularioId: solicitud.formularioId,
+      versionId: solicitud.versionId,
+      sujetoTipo: solicitud.sujetoTipo,
+      sujetoId: solicitud.sujetoId,
+      datos: solicitud.datos,
+    })
+    idRespuesta = borrador.id
+  }
+
+  const { data, error, response } = await cliente.POST("/api/respuestas/{id}/enviar", {
+    params: {
+      path: { id: idRespuesta },
+    },
+    body: {
+      datos: solicitud.datos,
+    },
+  })
+
+  if (error || !data) {
+    throw parsearErrorAPI(
+      response.status,
+      error,
+      "No se pudo enviar la respuesta del formulario.",
+      idRespuesta,
+    )
   }
 
   return data
