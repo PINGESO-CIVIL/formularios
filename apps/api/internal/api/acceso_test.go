@@ -243,7 +243,7 @@ func TestMatrizAccesoPorPermiso(t *testing.T) {
 	router := NewRouter(RouterDeps{
 		Metrics:      prometheus.NewRegistry(),
 		Autenticador: auth,
-		Respuestas:   service.NuevoServicioRespuestasSimulado(repo),
+		Respuestas:   service.NuevoServicioRespuestas(repo, repo),
 	})
 
 	// Endpoints de salud siguen siendo públicos sin token.
@@ -322,10 +322,11 @@ func TestMatrizAccesoPorPermiso(t *testing.T) {
 // solo puede consultar, editar o enviar sus propias respuestas; respuestas:administrar ve todas.
 func TestPropiedadRespuestasPorSub(t *testing.T) {
 	auth := nuevoAutenticadorPrueba()
+	repo := nuevoRepoPrueba()
 	router := NewRouter(RouterDeps{
 		Metrics:      prometheus.NewRegistry(),
 		Autenticador: auth,
-		Respuestas:   service.NuevoServicioRespuestasSimulado(nuevoRepoPrueba()),
+		Respuestas:   service.NuevoServicioRespuestas(repo, repo),
 	})
 
 	// 1. Operador A inicia una respuesta: creado_por debe quedar con subOperadorA (no ActorSimuladoDefecto).
@@ -406,11 +407,12 @@ func TestPropiedadRespuestasPorSub(t *testing.T) {
 func TestLogEnRechazosDeAccesoNoFiltraCredenciales(t *testing.T) {
 	var salida bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&salida, nil)).With("servicio", "formularios", "version", "test")
+	repo := nuevoRepoPrueba()
 	router := NewRouter(RouterDeps{
 		Metrics:      prometheus.NewRegistry(),
 		Logger:       logger,
 		Autenticador: nuevoAutenticadorPrueba(),
-		Respuestas:   service.NuevoServicioRespuestasSimulado(nuevoRepoPrueba()),
+		Respuestas:   service.NuevoServicioRespuestas(repo, repo),
 	})
 
 	rec401 := hacerPeticionConCredencial(router, http.MethodGet, "/api/respuestas", "secreto-bearer-401", "secreto-cookie-401", nil)

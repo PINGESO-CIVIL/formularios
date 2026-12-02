@@ -1,9 +1,12 @@
 package api
 
 import (
+	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"reflect"
+	"regexp"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -11,6 +14,52 @@ import (
 )
 
 const tipoContenidoProblema = "application/problem+json"
+
+// mensajeErrorInterno es lo único que ve el cliente ante un error 500 (MF-41).
+const mensajeErrorInterno = "Ocurrió un error interno al procesar la solicitud."
+
+// credencialesEnURL detecta "usuario:clave@" dentro de una URL, para no escribirlas en
+// el log aunque una causa técnica las traiga (DAS §8).
+var credencialesEnURL = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@`)
+
+// sinCredenciales tapa usuario y clave de cualquier URL que aparezca en texto.
+func sinCredenciales(texto string) string {
+	return credencialesEnURL.ReplaceAllString(texto, "${1}***:***@")
+}
+
+func init() {
+	// Huma arma con esta función los errores que no son HTTP (500) y los que escribe el
+	// middleware. Por defecto copia err.Error() en "errors" de la respuesta, así que un
+	// error interno podría mostrar SQL, rutas o datos de conexión al cliente.
+	huma.NewErrorWithContext = errorSinDetallesInternos
+}
+
+// errorSinDetallesInternos registra la causa de un error 5xx en el log, con el
+// request_id de la petición, y responde un problem+json sin esa causa (DAS §6, MF-41).
+// Los 4xx se arman como siempre: sus detalles (por ejemplo, los 422 por campo) son para
+// quien hizo la petición.
+func errorSinDetallesInternos(ctx huma.Context, estado int, mensaje string, errs ...error) huma.StatusError {
+	if estado < http.StatusInternalServerError {
+		return huma.NewError(estado, mensaje, errs...)
+	}
+	if causa := errors.Join(errs...); causa != nil {
+		var contexto context.Context = context.Background()
+		if ctx != nil {
+			contexto = ctx.Context()
+		}
+		// Solo la causa técnica: nunca el cuerpo de la petición ni el contenido de una
+		// respuesta (DAS §8).
+		slog.Default().LogAttrs(contexto, slog.LevelError, "error interno",
+			slog.String("request_id", RequestID(contexto)),
+			slog.Int("estado", estado),
+			slog.String("causa", sinCredenciales(causa.Error())),
+		)
+	}
+	if estado == http.StatusInternalServerError {
+		mensaje = mensajeErrorInterno
+	}
+	return huma.NewError(estado, mensaje)
+}
 
 // ErrorCampo describe un error de validación de entrada o de esquema de formulario
 // asociado a un campo específico mediante un puntero JSON (RFC 6901).
@@ -220,13 +269,21 @@ func traducirErrorServicio(err error) error {
 	switch {
 	case errors.Is(err, service.ErrNoEncontrada):
 		return huma.Error404NotFound("La respuesta solicitada no existe.")
+	case errors.Is(err, service.ErrFormularioNoEncontrado):
+		return huma.Error404NotFound("El formulario solicitado no existe.")
+	case errors.Is(err, service.ErrVersionNoEncontrada):
+		return huma.Error404NotFound("La versión solicitada no existe en este formulario.")
 	case errors.Is(err, service.ErrConflictoEstado):
 		return huma.Error409Conflict("La respuesta ya fue enviada y no puede modificarse.")
 	case errors.Is(err, service.ErrVersionNoPublicada):
 		return huma.Error409Conflict("Solo se puede responder sobre una versión publicada de un formulario activo.")
+	case errors.Is(err, service.ErrRespuestaUnicaDuplicada):
+		return huma.Error409Conflict("Ya existe una respuesta registrada para este usuario y sujeto en este formulario.")
 	case errors.Is(err, service.ErrSinPermiso):
 		return huma.Error403Forbidden("No tiene permiso para acceder a esta respuesta.")
 	default:
-		return huma.Error500InternalServerError("Ocurrió un error interno al procesar la solicitud.")
+		// Se devuelve tal cual: Huma lo convierte en 500 con errorSinDetallesInternos,
+		// que registra la causa con su request_id y responde sin ella.
+		return err
 	}
 }

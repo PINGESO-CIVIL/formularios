@@ -1,4 +1,5 @@
--- Carga opcional del perfil dev. El UUID fijo evita duplicar el ejemplo al repetirla.
+-- Carga opcional del perfil dev: un formulario publicado con una respuesta enviada.
+-- Los UUID fijos y ON CONFLICT DO NOTHING permiten repetirla sin duplicar el ejemplo.
 WITH formulario_demo AS (
     INSERT INTO formularios (id, nombre, descripcion, categoria, creado_por)
     VALUES (
@@ -32,3 +33,25 @@ SELECT
     creado_por,
     now()
 FROM formulario_demo;
+
+-- Respuesta enviada de ejemplo sobre la versión publicada. hash_contenido es el sha256 del
+-- JSON de datos tal como lo calcula la API al enviar (claves ordenadas, sin espacios).
+INSERT INTO respuestas (
+    id, formulario_id, version_id, estado, sujeto_tipo, sujeto_id, datos, hash_contenido,
+    creado_por, creado_en, actualizado_en, enviada_en
+)
+VALUES (
+    'd3400000-0000-4000-8000-000000000004',
+    'd3400000-0000-4000-8000-000000000001',
+    'd3400000-0000-4000-8000-000000000002',
+    'enviada',
+    'atencion',
+    'demo-001',
+    '{"calificacion": 5, "comentario": "Atención rápida y amable."}'::jsonb,
+    'sha256:f9c7c7c237873c4a58816853edd89a81b8b856e8b698e25998f0ca19155cc0be',
+    'd3400000-0000-4000-8000-000000000005',
+    now(),
+    now(),
+    now()
+)
+ON CONFLICT (id) DO NOTHING;

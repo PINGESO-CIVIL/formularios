@@ -98,6 +98,18 @@ func escenarioFormularios(t *testing.T, a *apiReal) *reporte {
 	exigir(res, 422)
 	r.paso("Rechazar esquema cuya raíz no es objeto", "PUT", rutaV1, res.Estado, "errores en "+ubicaciones(res))
 
+	res = a.pedir(http.MethodPut, rutaV1, req(), map[string]any{"esquema": map[string]any{
+		"type": "object", "properties": map[string]any{"x": map[string]any{"$ref": "https://ejemplo.invalid/esquema.json"}},
+	}})
+	exigir(res, 422)
+	r.paso("Rechazar $ref externo: el servidor no descarga esquemas (MF-28)", "PUT", rutaV1, res.Estado, "errores en "+ubicaciones(res))
+
+	res = a.pedir(http.MethodPut, rutaV1, req(), map[string]any{"esquema": map[string]any{
+		"type": "object", "properties": map[string]any{"x": map[string]any{"type": "texto"}},
+	}})
+	exigir(res, 422)
+	r.paso("Rechazar esquema que no cumple JSON Schema 2020-12", "PUT", rutaV1, res.Estado, "errores en "+ubicaciones(res))
+
 	// Carrera 1: diez publicaciones simultáneas del mismo borrador (MF-20). El resultado
 	// esperado (una gana) lo fija el golden, así una regresión se ve como diferencia ahí.
 	rutaPublicar := rutaV1 + "/publicar"
@@ -256,7 +268,7 @@ func primerID(res respuestaHTTP) any {
 // gana la carrera varía entre corridas, pero el tipo de petición no.
 func prefijoRequest(v any) string {
 	s := fmt.Sprint(v)
-	for _, p := range []string{"e2e-publicar-", "e2e-borrador-"} {
+	for _, p := range []string{"e2e-publicar-", "e2e-borrador-", "resp-e2e-ini-", "resp-e2e-env-"} {
 		if strings.HasPrefix(s, p) {
 			return p + "NN"
 		}

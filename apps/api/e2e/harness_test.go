@@ -87,6 +87,7 @@ type apiReal struct {
 	url     string
 	cliente *http.Client
 	logs    *bufferSeguro
+	emisor  *pruebajwt.Emisor
 	token   string
 }
 
@@ -143,10 +144,17 @@ func levantarAPI(t *testing.T, zona string) *apiReal {
 		url:     "http://127.0.0.1:" + puerto,
 		cliente: &http.Client{Timeout: 10 * time.Second},
 		logs:    logs,
+		emisor:  emisor,
 		token:   emisor.Firmar(t, pruebajwt.Claims(actorGolden, "formularios:administrar")),
 	}
 	a.esperarDisponible(terminado)
 	return a
+}
+
+// firmar emite un JWT RS256 válido para otro actor y conjunto de permisos en el mismo JWKS.
+func (a *apiReal) firmar(sub string, permisos ...string) string {
+	a.t.Helper()
+	return a.emisor.Firmar(a.t, pruebajwt.Claims(sub, permisos...))
 }
 
 // esperarDisponible espera hasta que /readyz responda 200 (PostgreSQL contesta).
@@ -178,8 +186,13 @@ type respuestaHTTP struct {
 	Cuerpo map[string]any
 }
 
-// pedir envía una petición con X-Request-Id y cuerpo JSON opcional.
+// pedir envía una petición con X-Request-Id y cuerpo JSON opcional usando el token por defecto.
 func (a *apiReal) pedir(metodo, ruta, requestID string, cuerpo any) respuestaHTTP {
+	return a.pedirConToken(a.token, metodo, ruta, requestID, cuerpo)
+}
+
+// pedirConToken envía una petición con un JWT específico, X-Request-Id y cuerpo JSON opcional.
+func (a *apiReal) pedirConToken(token, metodo, ruta, requestID string, cuerpo any) respuestaHTTP {
 	a.t.Helper()
 	var lector io.Reader
 	if cuerpo != nil {
@@ -195,7 +208,9 @@ func (a *apiReal) pedir(metodo, ruta, requestID string, cuerpo any) respuestaHTT
 	if requestID != "" {
 		req.Header.Set("X-Request-Id", requestID)
 	}
-	req.Header.Set("Authorization", "Bearer "+a.token)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	resp, err := a.cliente.Do(req)
 	require.NoError(a.t, err)
 	defer resp.Body.Close()
