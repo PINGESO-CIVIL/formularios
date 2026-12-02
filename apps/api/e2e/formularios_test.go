@@ -104,11 +104,24 @@ func TestFlujoCompletoDeFormularioYVersiones(t *testing.T) {
 	assert.Contains(t, tipo, "application/problem+json")
 	assert.Contains(t, problema["detail"], "borrador")
 
-	// RN-FOR-08 (Hito 1): esquema cuya raíz no es objeto → 422 por campo.
+	// RN-FOR-08: esquema cuya raíz no es objeto → 422 por campo.
 	estado, _, problema = c.pedir(http.MethodPut, ruta1, `{"esquema":{"type":"array"}}`)
 	require.Equal(t, http.StatusUnprocessableEntity, estado, problema)
 	errores := problema["errors"].([]any)
 	assert.Equal(t, "/esquema/type", errores[0].(map[string]any)["location"])
+
+	// RN-FOR-08: esquema_ui inválido o demasiado profundo → 422 por campo desde /esquema_ui.
+	estado, _, problema = c.pedir(http.MethodPut, ruta1,
+		`{"esquema":{"type":"object","properties":{"ok":{"type":"boolean"}}},"esquema_ui":{"orden":"no-es-lista"}}`)
+	require.Equal(t, http.StatusUnprocessableEntity, estado, problema)
+	errores = problema["errors"].([]any)
+	assert.Equal(t, "/esquema_ui/orden", errores[0].(map[string]any)["location"])
+
+	estado, _, problema = c.pedir(http.MethodPut, ruta1,
+		`{"esquema":{"type":"object","properties":{"ok":{"type":"boolean"}}},"esquema_ui":{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":1}}}}}}}}}}`)
+	require.Equal(t, http.StatusUnprocessableEntity, estado, problema)
+	errores = problema["errors"].([]any)
+	assert.Equal(t, "/esquema_ui", errores[0].(map[string]any)["location"])
 
 	// Editar con un esquema válido.
 	esquema := `{"esquema":{"type":"object","properties":{"ok":{"type":"boolean"}}},` +
