@@ -1,4 +1,4 @@
-package postgres_test
+package store_test
 
 import (
 	"context"
@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
 )
 
 func TestNewPool_CreatesPoolForValidConfig(t *testing.T) {
-	pool, err := postgres.NewPool(
+	pool, err := store.NewPool(
 		context.Background(),
 		"postgres://formularios:formularios@localhost:5432/formularios?sslmode=disable",
 	)
@@ -20,7 +20,7 @@ func TestNewPool_CreatesPoolForValidConfig(t *testing.T) {
 }
 
 func TestNewPool_RejectsInvalidDatabaseURL(t *testing.T) {
-	pool, err := postgres.NewPool(context.Background(), "://url-invalida")
+	pool, err := store.NewPool(context.Background(), "://url-invalida")
 	require.Error(t, err)
 	require.Nil(t, pool)
 }

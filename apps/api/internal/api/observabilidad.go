@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 // cabeceraRequestID es la cabecera de correlación entre servicios (DAS §8).
@@ -37,7 +39,10 @@ func conObservabilidad(siguiente http.Handler, logger *slog.Logger) http.Handler
 		w.Header().Set(cabeceraRequestID, id)
 
 		grabador := &grabadorEstado{ResponseWriter: w, estado: http.StatusOK}
-		siguiente.ServeHTTP(grabador, r.WithContext(context.WithValue(r.Context(), claveContexto{}, id)))
+		ctx := context.WithValue(r.Context(), claveContexto{}, id)
+		// El service lo necesita para la auditoría, sin conocer HTTP.
+		ctx = service.ConRequestID(ctx, id)
+		siguiente.ServeHTTP(grabador, r.WithContext(ctx))
 
 		if logger != nil {
 			logger.LogAttrs(r.Context(), slog.LevelInfo, "petición atendida",

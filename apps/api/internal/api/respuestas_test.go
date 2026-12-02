@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
 const (
@@ -27,16 +27,61 @@ const (
 	uuidRespuestaChecklist  = "30000000-0000-4000-8000-000000000002"
 )
 
-// repoPrueba implementa service.RepositorioRespuestas para aislar las pruebas
-// de internal/api sin importar internal/store.
+// repoPrueba implementa service.RepositorioRespuestas y service.ConsultorFormularioVersion
+// para aislar las pruebas de internal/api sin importar internal/store.
 type repoPrueba struct {
-	items map[string]service.Respuesta
+	items       map[string]service.Respuesta
+	formularios map[string]service.Formulario
+	versiones   map[string]service.Version
 }
 
 func nuevoRepoPrueba() *repoPrueba {
 	t := time.Date(2026, 11, 20, 14, 30, 0, 0, time.UTC)
 	tEnvio := time.Date(2026, 11, 20, 14, 35, 0, 0, time.UTC)
 	return &repoPrueba{
+		formularios: map[string]service.Formulario{
+			uuidFormularioEncuesta: {
+				ID:     uuidFormularioEncuesta,
+				Nombre: "Encuesta",
+				Estado: service.EstadoFormularioActivo,
+			},
+			uuidFormularioChecklist: {
+				ID:     uuidFormularioChecklist,
+				Nombre: "Checklist",
+				Estado: service.EstadoFormularioActivo,
+			},
+		},
+		versiones: map[string]service.Version{
+			uuidVersionEncuesta: {
+				ID:           uuidVersionEncuesta,
+				FormularioID: uuidFormularioEncuesta,
+				Numero:       1,
+				Estado:       service.EstadoVersionPublicada,
+				Esquema: map[string]any{
+					"$schema": "https://json-schema.org/draft/2020-12/schema",
+					"type":    "object",
+					"properties": map[string]any{
+						"calificacion": map[string]any{"type": "integer", "minimum": 1, "maximum": 5},
+						"recomendaria": map[string]any{"type": "boolean"},
+					},
+					"required": []any{"calificacion"},
+				},
+			},
+			uuidVersionChecklist: {
+				ID:           uuidVersionChecklist,
+				FormularioID: uuidFormularioChecklist,
+				Numero:       1,
+				Estado:       service.EstadoVersionPublicada,
+				Esquema: map[string]any{
+					"$schema": "https://json-schema.org/draft/2020-12/schema",
+					"type":    "object",
+					"properties": map[string]any{
+						"verificacion_visual": map[string]any{"type": "boolean"},
+					},
+					"required": []any{"verificacion_visual"},
+				},
+			},
+		},
 		items: map[string]service.Respuesta{
 			uuidRespuestaEncuesta: {
 				ID:            uuidRespuestaEncuesta,
@@ -68,7 +113,23 @@ func nuevoRepoPrueba() *repoPrueba {
 	}
 }
 
-func (r *repoPrueba) Crear(_ context.Context, resp service.Respuesta) (service.Respuesta, error) {
+func (r *repoPrueba) ObtenerFormulario(_ context.Context, id string) (service.Formulario, error) {
+	f, ok := r.formularios[id]
+	if !ok {
+		return service.Formulario{}, service.ErrFormularioNoEncontrado
+	}
+	return f, nil
+}
+
+func (r *repoPrueba) ObtenerVersion(_ context.Context, formularioID, versionID string) (service.Version, error) {
+	v, ok := r.versiones[versionID]
+	if !ok || v.FormularioID != formularioID {
+		return service.Version{}, service.ErrVersionNoEncontrada
+	}
+	return v, nil
+}
+
+func (r *repoPrueba) Crear(_ context.Context, resp service.Respuesta, _ bool, _ service.Auditoria) (service.Respuesta, error) {
 	r.items[resp.ID] = resp
 	return resp, nil
 }
@@ -81,12 +142,20 @@ func (r *repoPrueba) ObtenerPorID(_ context.Context, id string) (service.Respues
 	return resp, nil
 }
 
-func (r *repoPrueba) Actualizar(_ context.Context, resp service.Respuesta) (service.Respuesta, error) {
-	if _, ok := r.items[resp.ID]; !ok {
+func (r *repoPrueba) ActualizarBorrador(_ context.Context, resp service.Respuesta, _ service.Auditoria) (service.Respuesta, error) {
+	actual, ok := r.items[resp.ID]
+	if !ok {
 		return service.Respuesta{}, service.ErrNoEncontrada
+	}
+	if actual.Estado != service.EstadoBorrador {
+		return service.Respuesta{}, service.ErrConflictoEstado
 	}
 	r.items[resp.ID] = resp
 	return resp, nil
+}
+
+func (r *repoPrueba) Enviar(_ context.Context, resp service.Respuesta, _ service.Auditoria) (service.Respuesta, error) {
+	return r.ActualizarBorrador(context.Background(), resp, service.Auditoria{})
 }
 
 func (r *repoPrueba) Listar(_ context.Context, filtro service.FiltroRespuestas) ([]service.Respuesta, int, error) {
@@ -107,7 +176,8 @@ func (r *repoPrueba) Listar(_ context.Context, filtro service.FiltroRespuestas) 
 }
 
 func nuevoRouterRespuestas(publicarDocs bool) (http.Handler, huma.API) {
-	svc := service.NuevoServicioRespuestasSimulado(nuevoRepoPrueba())
+	repo := nuevoRepoPrueba()
+	svc := service.NuevoServicioRespuestas(repo, repo)
 	return servidor(RouterDeps{
 		Metrics:      prometheus.NewRegistry(),
 		PublicarDocs: publicarDocs,
@@ -186,18 +256,18 @@ func TestDocsExponeEjemplo422ConErroresPorCampo(t *testing.T) {
 	assert.NotEmpty(t, valor.Errors[0].Message)
 }
 
-func TestCicloVidaRespuestaSimulada(t *testing.T) {
+func TestCicloVidaRespuestaHTTP(t *testing.T) {
 	h, _ := nuevoRouterRespuestas(true)
 
-	// 1. Iniciar borrador (RF-FOR-07).
+	// 1. Iniciar borrador parcial sin obligatorios (RF-FOR-07).
 	recIniciar := hacerPeticion(h, http.MethodPost, "/api/respuestas", map[string]any{
 		"formulario_id": uuidFormularioEncuesta,
 		"version_id":    uuidVersionEncuesta,
 		"sujeto_tipo":   "atencion",
 		"sujeto_id":     "AT-2026-099",
-		"datos":         map[string]any{"calificacion": 7},
+		"datos":         map[string]any{"recomendaria": true},
 	})
-	require.Equal(t, http.StatusCreated, recIniciar.Code)
+	require.Equal(t, http.StatusCreated, recIniciar.Code, recIniciar.Body.String())
 
 	var creada RespuestaDTO
 	require.NoError(t, json.Unmarshal(recIniciar.Body.Bytes(), &creada))
@@ -205,15 +275,17 @@ func TestCicloVidaRespuestaSimulada(t *testing.T) {
 	assert.NotEmpty(t, creada.ID)
 
 	// 2. Enviar con datos inválidos -> 422 RFC 9457 con puntero JSON y mensaje en español (RN-FOR-06).
-	recInvalido := hacerPeticion(h, http.MethodPost, "/api/respuestas/"+creada.ID+"/enviar", map[string]any{})
-	require.Equal(t, http.StatusUnprocessableEntity, recInvalido.Code)
+	recInvalido := hacerPeticion(h, http.MethodPost, "/api/respuestas/"+creada.ID+"/enviar", map[string]any{
+		"datos": map[string]any{"calificacion": 7},
+	})
+	require.Equal(t, http.StatusUnprocessableEntity, recInvalido.Code, recInvalido.Body.String())
 	assert.Contains(t, recInvalido.Header().Get("Content-Type"), tipoContenidoProblema)
 
 	var errVal ErrorValidacion
 	require.NoError(t, json.Unmarshal(recInvalido.Body.Bytes(), &errVal))
 	require.NotEmpty(t, errVal.Errors)
 	assert.Equal(t, "/datos/calificacion", errVal.Errors[0].Location)
-	assert.Contains(t, errVal.Errors[0].Message, "entre 1 y 5")
+	assert.Contains(t, errVal.Errors[0].Message, "menor o igual a 5")
 
 	// 3. Guardar borrador corregido (RF-FOR-08).
 	recGuardar := hacerPeticion(h, http.MethodPut, "/api/respuestas/"+creada.ID, map[string]any{

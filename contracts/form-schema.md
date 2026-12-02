@@ -1,8 +1,8 @@
 # Formato del esquema de formulario
 
-> **Estado:** Hito 1. El servidor valida hoy la estructura mínima (raíz objeto, hasta
-> 200 campos, cuerpo de 256 KiB como máximo). La meta-validación completa con JSON
-> Schema 2020-12 y los límites de profundidad (RN-FOR-08) llegan en el Hito 2 (issue #10).
+> **Estado:** Hito 2. El servidor meta-valida cada esquema con JSON Schema 2020-12 al
+> crear, editar y publicar una versión, y valida los `datos` de las respuestas contra él
+> (issue #10, `ADR-0006`). Ver [Validación en el servidor](#validación-en-el-servidor).
 
 Cada versión de un formulario se describe con dos documentos JSON:
 
@@ -45,6 +45,28 @@ Los campos obligatorios se listan en `required` en la raíz.
 | Formato | Descripción                                       |
 | ------- | ------------------------------------------------- |
 | `rut`   | RUT chileno con dígito verificador (`12345678-5`) |
+
+### Validación en el servidor
+
+**Esquema** (al crear, editar y publicar una versión; errores 422 con punteros desde
+`/esquema`):
+
+- Debe ser un JSON Schema 2020-12 válido. Si trae `$schema`, debe ser
+  `https://json-schema.org/draft/2020-12/schema`.
+- Raíz `"type": "object"`, hasta 200 campos en la raíz, hasta 16 niveles de anidación y
+  hasta 5.000 elementos en total (además del límite de 256 KiB del cuerpo).
+- `$ref` solo hacia el mismo esquema (por ejemplo `#/$defs/direccion`): el servidor nunca
+  descarga ni lee esquemas externos (`https://`, `file://`).
+
+**Datos de una respuesta** (errores 422 con punteros desde `/datos`, mensajes en español y
+sin repetir el valor enviado):
+
+- **Borrador (modo parcial):** se validan tipos, largos, rangos, formatos y campos no
+  permitidos, pero pueden faltar los obligatorios.
+- **Envío (modo completo):** además se exigen los campos de `required`.
+- `format` es una **aserción**: se valida `email`, `date`, `date-time`, `time`, `uri`,
+  `uuid` y los formatos propios. Un campo `required` que falta se informa en su propio
+  puntero (`/datos/<campo>`), no en el objeto padre.
 
 ## `esquema_ui`
 

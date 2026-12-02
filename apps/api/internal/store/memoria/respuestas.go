@@ -1,17 +1,17 @@
-// Package memoria implementa repositorios en memoria con datos simulados
-// genéricos para el Hito 1 (sin nombres de productos reales).
+// Package memoria implementa repositorios en memoria para pruebas unitarias.
 package memoria
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
-	"github.com/PINGESO-CIVIL/ms-formularios-pingeso/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
-// Identificadores deterministas de los datos simulados genéricos del Hito 1
+// Identificadores deterministas de los datos de prueba genéricos
 // (encuesta, checklist y consentimiento).
 const (
 	IDFormularioEncuesta       = "10000000-0000-4000-8000-000000000001"
@@ -25,14 +25,19 @@ const (
 	IDRespuestaConsentimiento  = "30000000-0000-4000-8000-000000000003"
 )
 
-// RepositorioRespuestas almacena respuestas en memoria de forma segura para concurrencia.
+// RepositorioRespuestas almacena respuestas en memoria de forma segura para concurrencia,
+// replicando las restricciones atómicas de PostgreSQL para pruebas unitarias.
 type RepositorioRespuestas struct {
-	mu    sync.RWMutex
-	datos map[string]service.Respuesta
+	mu        sync.RWMutex
+	datos     map[string]service.Respuesta
+	unicas    map[string]bool
+	auditoria []service.Auditoria
 }
 
+var _ service.RepositorioRespuestas = (*RepositorioRespuestas)(nil)
+
 // NuevoRepositorioRespuestas crea el repositorio en memoria precargado con ejemplos
-// genéricos de encuesta, checklist y consentimiento.
+// genéricos de encuesta, checklist y consentimiento para pruebas unitarias.
 func NuevoRepositorioRespuestas() *RepositorioRespuestas {
 	tEncuesta := time.Date(2026, 11, 20, 14, 30, 0, 0, time.UTC)
 	tEnvioEncuesta := time.Date(2026, 11, 20, 14, 35, 0, 0, time.UTC)
@@ -90,15 +95,34 @@ func NuevoRepositorioRespuestas() *RepositorioRespuestas {
 		mapa[r.ID] = clonarRespuesta(r)
 	}
 
-	return &RepositorioRespuestas{datos: mapa}
+	return &RepositorioRespuestas{
+		datos:  mapa,
+		unicas: map[string]bool{},
+	}
 }
 
-func (r *RepositorioRespuestas) Crear(_ context.Context, resp service.Respuesta) (service.Respuesta, error) {
+// Auditoria devuelve una copia de los registros de auditoría escritos en memoria.
+func (r *RepositorioRespuestas) Auditoria() []service.Auditoria {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return slices.Clone(r.auditoria)
+}
+
+func (r *RepositorioRespuestas) Crear(_ context.Context, resp service.Respuesta, unica bool, a service.Auditoria) (service.Respuesta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if unica {
+		clave := claveUnicaRespuesta(resp)
+		if r.unicas[clave] {
+			return service.Respuesta{}, service.ErrRespuestaUnicaDuplicada
+		}
+		r.unicas[clave] = true
+	}
+
 	copia := clonarRespuesta(resp)
 	r.datos[copia.ID] = copia
+	r.auditoria = append(r.auditoria, a)
 	return clonarRespuesta(copia), nil
 }
 
@@ -113,15 +137,28 @@ func (r *RepositorioRespuestas) ObtenerPorID(_ context.Context, id string) (serv
 	return clonarRespuesta(resp), nil
 }
 
-func (r *RepositorioRespuestas) Actualizar(_ context.Context, resp service.Respuesta) (service.Respuesta, error) {
+func (r *RepositorioRespuestas) ActualizarBorrador(_ context.Context, resp service.Respuesta, a service.Auditoria) (service.Respuesta, error) {
+	return r.actualizarDesdeBorrador(resp, a)
+}
+
+func (r *RepositorioRespuestas) Enviar(_ context.Context, resp service.Respuesta, a service.Auditoria) (service.Respuesta, error) {
+	return r.actualizarDesdeBorrador(resp, a)
+}
+
+func (r *RepositorioRespuestas) actualizarDesdeBorrador(resp service.Respuesta, a service.Auditoria) (service.Respuesta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if _, existe := r.datos[resp.ID]; !existe {
+	actual, existe := r.datos[resp.ID]
+	if !existe {
 		return service.Respuesta{}, service.ErrNoEncontrada
+	}
+	if actual.Estado != service.EstadoBorrador {
+		return service.Respuesta{}, service.ErrConflictoEstado
 	}
 	copia := clonarRespuesta(resp)
 	r.datos[copia.ID] = copia
+	r.auditoria = append(r.auditoria, a)
 	return clonarRespuesta(copia), nil
 }
 
@@ -170,6 +207,10 @@ func (r *RepositorioRespuestas) Listar(_ context.Context, filtro service.FiltroR
 	}
 
 	return coincidentes[filtro.Desplazamiento:fin], total, nil
+}
+
+func claveUnicaRespuesta(r service.Respuesta) string {
+	return r.FormularioID + "\x00" + r.CreadoPor + "\x00" + r.SujetoTipo + "\x00" + r.SujetoID
 }
 
 func clonarRespuesta(src service.Respuesta) service.Respuesta {

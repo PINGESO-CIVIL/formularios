@@ -43,19 +43,26 @@ var (
 	ErrNumeroVersionDuplicado = errors.New("el número de versión ya existe para el formulario")
 	// Un formulario archivado no admite versiones nuevas ni cambios.
 	ErrFormularioArchivado = errors.New("el formulario está archivado")
+	// El código de un formulario es único: identifica al formulario para el producto.
+	ErrCodigoDuplicado = errors.New("ya existe un formulario con ese código")
 )
 
 // Formulario es la definición maestra de un formulario dinámico (RF-FOR-01 a 03).
 type Formulario struct {
-	ID            string
-	Nombre        string
-	Descripcion   string
-	Categoria     string
-	Etiquetas     []string
-	Estado        EstadoFormulario
-	CreadoPor     string
-	CreadoEn      time.Time
-	ActualizadoEn time.Time
+	ID string
+	// Codigo es el identificador estable y opcional que elige el producto ("" si no hay).
+	Codigo      string
+	Nombre      string
+	Descripcion string
+	Categoria   string
+	Etiquetas   []string
+	Estado      EstadoFormulario
+	// RespuestaUnica limita a una respuesta por usuario y sujeto; si es false se aceptan
+	// varias (por ejemplo, un historial de decisiones).
+	RespuestaUnica bool
+	CreadoPor      string
+	CreadoEn       time.Time
+	ActualizadoEn  time.Time
 	// VersionVigente es la última versión publicada, o nil si aún no hay ninguna.
 	VersionVigente *ResumenVersion
 }
@@ -84,11 +91,13 @@ type Version struct {
 
 // CrearFormularioEntrada contiene los datos para crear un formulario.
 type CrearFormularioEntrada struct {
-	Nombre      string
-	Descripcion string
-	Categoria   string
-	Etiquetas   []string
-	ActorID     string
+	Codigo         string
+	Nombre         string
+	Descripcion    string
+	Categoria      string
+	Etiquetas      []string
+	RespuestaUnica bool
+	ActorID        string
 }
 
 // ActualizarFormularioEntrada modifica solo los campos no nulos.
@@ -98,13 +107,16 @@ type ActualizarFormularioEntrada struct {
 	Descripcion *string
 	Categoria   *string
 	Etiquetas   *[]string
-	ActorID     string
+	// RespuestaUnica cambia la regla para las respuestas que se inicien desde ahora.
+	RespuestaUnica *bool
+	ActorID        string
 }
 
 // FiltroFormularios define filtros y paginación del listado de formularios.
 type FiltroFormularios struct {
 	Estado         EstadoFormulario
 	Categoria      string
+	Codigo         string
 	Busqueda       string // coincidencia parcial en nombre, sin distinguir mayúsculas
 	Limite         int
 	Desplazamiento int
@@ -157,16 +169,22 @@ type PaginaVersiones struct {
 
 // RepositorioFormularios es el puerto de almacenamiento de formularios y versiones.
 // En el Hito 1 lo implementa internal/store/memoria; en el Hito 2, PostgreSQL.
-// CrearVersion debe rechazar un segundo borrador (ErrBorradorExistente) y un número
-// repetido (ErrNumeroVersionDuplicado) de forma atómica, igual que los índices únicos.
+// Las operaciones que cambian datos reciben la Auditoria y la escriben en la misma
+// transacción (MF-29). Además deben hacer cumplir de forma atómica, igual que las
+// restricciones de PostgreSQL:
+//   - CrearFormulario: código único (ErrCodigoDuplicado).
+//   - ActualizarFormulario: solo sobre un formulario activo (ErrFormularioArchivado).
+//   - CrearVersion: un borrador por formulario (ErrBorradorExistente), número único
+//     (ErrNumeroVersionDuplicado) y formulario activo (ErrFormularioArchivado).
+//   - ActualizarVersion: solo sobre un borrador (ErrVersionInmutable).
 type RepositorioFormularios interface {
-	CrearFormulario(ctx context.Context, f Formulario) (Formulario, error)
+	CrearFormulario(ctx context.Context, f Formulario, a Auditoria) (Formulario, error)
 	ObtenerFormulario(ctx context.Context, id string) (Formulario, error)
-	ActualizarFormulario(ctx context.Context, f Formulario) (Formulario, error)
+	ActualizarFormulario(ctx context.Context, f Formulario, a Auditoria) (Formulario, error)
 	ListarFormularios(ctx context.Context, filtro FiltroFormularios) ([]Formulario, int, error)
-	CrearVersion(ctx context.Context, v Version) (Version, error)
+	CrearVersion(ctx context.Context, v Version, a Auditoria) (Version, error)
 	ObtenerVersion(ctx context.Context, formularioID, versionID string) (Version, error)
-	ActualizarVersion(ctx context.Context, v Version) (Version, error)
+	ActualizarVersion(ctx context.Context, v Version, a Auditoria) (Version, error)
 	ListarVersiones(ctx context.Context, filtro FiltroVersiones) ([]Version, int, error)
 	// SiguienteNumero devuelve 1 + el mayor número de versión del formulario.
 	SiguienteNumero(ctx context.Context, formularioID string) (int, error)
@@ -220,17 +238,20 @@ func (s *Formularios) CrearFormulario(ctx context.Context, e CrearFormularioEntr
 		return Formulario{}, err
 	}
 	instante := s.ahora()
+	actor := actorOSimulado(e.ActorID)
 	return s.repo.CrearFormulario(ctx, Formulario{
-		ID:            id,
-		Nombre:        strings.TrimSpace(e.Nombre),
-		Descripcion:   e.Descripcion,
-		Categoria:     e.Categoria,
-		Etiquetas:     etiquetas,
-		Estado:        EstadoFormularioActivo,
-		CreadoPor:     actorOSimulado(e.ActorID),
-		CreadoEn:      instante,
-		ActualizadoEn: instante,
-	})
+		ID:             id,
+		Codigo:         strings.TrimSpace(e.Codigo),
+		Nombre:         strings.TrimSpace(e.Nombre),
+		Descripcion:    e.Descripcion,
+		Categoria:      e.Categoria,
+		Etiquetas:      etiquetas,
+		Estado:         EstadoFormularioActivo,
+		RespuestaUnica: e.RespuestaUnica,
+		CreadoPor:      actor,
+		CreadoEn:       instante,
+		ActualizadoEn:  instante,
+	}, auditoria(ctx, actor, AccionCrear, RecursoFormulario, id))
 }
 
 func (s *Formularios) ObtenerFormulario(ctx context.Context, id string) (Formulario, error) {
@@ -258,13 +279,17 @@ func (s *Formularios) ActualizarFormulario(ctx context.Context, e ActualizarForm
 		}
 		actual.Etiquetas = etiquetas
 	}
+	if e.RespuestaUnica != nil {
+		actual.RespuestaUnica = *e.RespuestaUnica
+	}
 	actual.ActualizadoEn = s.ahora()
-	return s.repo.ActualizarFormulario(ctx, actual)
+	return s.repo.ActualizarFormulario(ctx, actual,
+		auditoria(ctx, actorOSimulado(e.ActorID), AccionActualizar, RecursoFormulario, actual.ID))
 }
 
 // ArchivarFormulario es idempotente: archivar un formulario ya archivado lo devuelve igual.
 // Nunca se borra físicamente (RN-FOR-01).
-func (s *Formularios) ArchivarFormulario(ctx context.Context, id, _ string) (Formulario, error) {
+func (s *Formularios) ArchivarFormulario(ctx context.Context, id, actorID string) (Formulario, error) {
 	actual, err := s.repo.ObtenerFormulario(ctx, id)
 	if err != nil {
 		return Formulario{}, err
@@ -274,7 +299,8 @@ func (s *Formularios) ArchivarFormulario(ctx context.Context, id, _ string) (For
 	}
 	actual.Estado = EstadoFormularioArchivado
 	actual.ActualizadoEn = s.ahora()
-	return s.repo.ActualizarFormulario(ctx, actual)
+	return s.repo.ActualizarFormulario(ctx, actual,
+		auditoria(ctx, actorOSimulado(actorID), AccionArchivar, RecursoFormulario, actual.ID))
 }
 
 func (s *Formularios) ListarFormularios(ctx context.Context, filtro FiltroFormularios) (PaginaFormularios, error) {
@@ -324,7 +350,7 @@ func (s *Formularios) CrearVersion(ctx context.Context, e CrearVersionEntrada) (
 	if e.Notas != nil {
 		nueva.Notas = *e.Notas
 	}
-	if err := validarEsquemaBasico(nueva.Esquema); err != nil {
+	if err := validarEsquema(nueva.Esquema); err != nil {
 		return Version{}, err
 	}
 
@@ -339,7 +365,8 @@ func (s *Formularios) CrearVersion(ctx context.Context, e CrearVersionEntrada) (
 	nueva.ID, nueva.Numero = id, numero
 	// El repositorio rechaza de forma atómica un segundo borrador (RN-FOR-02) y un número
 	// repetido (RN-FOR-03), como los índices únicos de PostgreSQL.
-	return s.repo.CrearVersion(ctx, nueva)
+	return s.repo.CrearVersion(ctx, nueva,
+		auditoria(ctx, nueva.CreadoPor, AccionCrear, RecursoVersion, id))
 }
 
 func (s *Formularios) ObtenerVersion(ctx context.Context, formularioID, versionID string) (Version, error) {
@@ -354,7 +381,7 @@ func (s *Formularios) EditarVersion(ctx context.Context, e EditarVersionEntrada)
 	if err != nil {
 		return Version{}, err
 	}
-	if err := validarEsquemaBasico(e.Esquema); err != nil {
+	if err := validarEsquema(e.Esquema); err != nil {
 		return Version{}, err
 	}
 	actual.Esquema = e.Esquema
@@ -363,7 +390,8 @@ func (s *Formularios) EditarVersion(ctx context.Context, e EditarVersionEntrada)
 		actual.EsquemaUI = map[string]any{}
 	}
 	actual.Notas = e.Notas
-	return s.repo.ActualizarVersion(ctx, actual)
+	return s.repo.ActualizarVersion(ctx, actual,
+		auditoria(ctx, actorOSimulado(e.ActorID), AccionEditar, RecursoVersion, actual.ID))
 }
 
 func (s *Formularios) PublicarVersion(ctx context.Context, formularioID, versionID, actorID string) (Version, error) {
@@ -371,16 +399,17 @@ func (s *Formularios) PublicarVersion(ctx context.Context, formularioID, version
 	if err != nil {
 		return Version{}, err
 	}
-	// Hito 1: validación estructural mínima. La meta-validación JSON Schema 2020-12 con
-	// límites de tamaño y profundidad (RN-FOR-08) llega con el issue #10.
-	if err := validarEsquemaBasico(actual.Esquema); err != nil {
+	// Meta-validación JSON Schema 2020-12, sin referencias externas y con límites de
+	// tamaño y profundidad (RN-FOR-08, issue #10).
+	if err := validarEsquema(actual.Esquema); err != nil {
 		return Version{}, err
 	}
 	instante := s.ahora()
 	actual.Estado = EstadoVersionPublicada
 	actual.PublicadaPor = actorOSimulado(actorID)
 	actual.PublicadaEn = &instante
-	return s.repo.ActualizarVersion(ctx, actual)
+	return s.repo.ActualizarVersion(ctx, actual,
+		auditoria(ctx, actual.PublicadaPor, AccionPublicar, RecursoVersion, actual.ID))
 }
 
 func (s *Formularios) ListarVersiones(ctx context.Context, filtro FiltroVersiones) (PaginaVersiones, error) {
