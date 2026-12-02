@@ -7,10 +7,15 @@ export type FormularioContrato = components["schemas"]["FormularioDTO"]
 export type VersionFormularioContrato = components["schemas"]["VersionDTO"]
 export type RespuestaContrato = components["schemas"]["RespuestaDTO"]
 export type CrearRespuestaBody = components["schemas"]["IniciarRespuestaInputBody"]
+export type GuardarBorradorBody = components["schemas"]["GuardarBorradorInputBody"]
+export type EnviarRespuestaBody = components["schemas"]["EnviarRespuestaInputBody"]
+export type ErrorCampoContrato = components["schemas"]["ErrorCampo"]
+export type ErrorValidacionContrato = components["schemas"]["ErrorValidacion"]
+export type ErrorModeloContrato = components["schemas"]["ErrorModel"]
 
 /**
  * Definición de un campo en JSON Schema 2020-12 soportada por el renderizador
- * en el Hito 1 (texto, número, fecha, selección y booleano).
+ * (texto, número, fecha, selección y booleano).
  */
 export interface EsquemaCampoFormulario {
   type: "string" | "number" | "integer" | "boolean"
@@ -58,6 +63,41 @@ export interface EsquemaUiFormulario {
   ayudas?: Record<string, string>
   placeholders?: Record<string, string>
 }
+
+/**
+ * Error tipado de respuesta HTTP (RFC 9457 `application/problem+json`), incluyendo
+ * los errores de validación por campo (`422`) devueltos por el servidor.
+ */
+export class ErrorRespuestaAPI extends Error {
+  readonly estado: number
+  readonly erroresPorCampo: Record<string, string>
+  readonly erroresGenerales: string[]
+  readonly respuestaId?: string
+
+  constructor(opciones: {
+    mensaje: string
+    estado: number
+    erroresPorCampo?: Record<string, string>
+    erroresGenerales?: string[]
+    respuestaId?: string
+  }) {
+    super(opciones.mensaje)
+    this.name = "ErrorRespuestaAPI"
+    this.estado = opciones.estado
+    this.erroresPorCampo = opciones.erroresPorCampo ?? {}
+    this.erroresGenerales = opciones.erroresGenerales ?? []
+    this.respuestaId = opciones.respuestaId
+  }
+}
+
+const CAMPOS_METADATO_SOLICITUD = new Set([
+  "id",
+  "formulario_id",
+  "version_id",
+  "sujeto_tipo",
+  "sujeto_id",
+  "datos",
+])
 
 function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor)
@@ -116,8 +156,108 @@ function leerCampoEsquema(valor: unknown): EsquemaCampoFormulario | null {
   return campo
 }
 
+function decodificarSegmentoPuntero(segmento: string): string {
+  return segmento.replaceAll("~1", "/").replaceAll("~0", "~")
+}
+
 /**
- * Extrae la estructura JSON Schema soportada en Hito 1 desde `VersionDTO.esquema`.
+ * Extrae el nombre del campo del formulario desde un puntero JSON (RFC 6901) o ruta
+ * de Huma (por ejemplo `/datos/calificacion`, `body.datos.calificacion` o `/calificacion`).
+ * Devuelve `null` si el error apunta al objeto completo (`/datos`) o a metadatos de la petición.
+ */
+export function extraerCampoDesdePuntero(puntero: string): string | null {
+  const limpio = puntero.trim()
+  if (!limpio) {
+    return null
+  }
+
+  if (limpio.startsWith("/")) {
+    const segmentos = limpio.slice(1).split("/").map(decodificarSegmentoPuntero)
+    if (segmentos[0] === "datos") {
+      return segmentos[1] && segmentos[1].length > 0 ? segmentos[1] : null
+    }
+    const candidato = segmentos[0]
+    if (!candidato || CAMPOS_METADATO_SOLICITUD.has(candidato)) {
+      return null
+    }
+    return candidato
+  }
+
+  if (limpio.startsWith("body.datos.")) {
+    const resto = limpio.slice("body.datos.".length)
+    const campo = resto.split(".")[0]?.trim()
+    return campo || null
+  }
+
+  return null
+}
+
+function mensajePorDefectoSegunEstado(estado: number, respaldo: string): string {
+  switch (estado) {
+    case 401:
+      return "Debes iniciar sesión para realizar esta acción."
+    case 403:
+      return "No tienes permisos suficientes para realizar esta acción."
+    case 404:
+      return "No se encontró el recurso solicitado."
+    case 409:
+      return "La respuesta ya fue enviada o la versión ya no admite cambios."
+    case 422:
+      return "Revisa los campos marcados con error antes de continuar."
+    default:
+      return respaldo
+  }
+}
+
+/**
+ * Convierte un cuerpo de error RFC 9457 (`ErrorValidacion` o `ErrorModel`) en un
+ * `ErrorRespuestaAPI` con errores mapeados por campo del formulario.
+ */
+export function parsearErrorAPI(
+  estado: number,
+  cuerpo: unknown,
+  mensajeRespaldo: string,
+  respuestaId?: string,
+): ErrorRespuestaAPI {
+  const erroresPorCampo: Record<string, string> = {}
+  const erroresGenerales: string[] = []
+  let detalle = ""
+
+  if (esObjeto(cuerpo)) {
+    if (typeof cuerpo.detail === "string" && cuerpo.detail.trim().length > 0) {
+      detalle = cuerpo.detail.trim()
+    }
+    if (Array.isArray(cuerpo.errors)) {
+      for (const item of cuerpo.errors) {
+        if (!esObjeto(item)) continue
+        const mensaje = typeof item.message === "string" ? item.message.trim() : ""
+        if (!mensaje) continue
+        const ubicacion = typeof item.location === "string" ? item.location : ""
+        const campo = extraerCampoDesdePuntero(ubicacion)
+        if (campo) {
+          erroresPorCampo[campo] = erroresPorCampo[campo]
+            ? `${erroresPorCampo[campo]} ${mensaje}`
+            : mensaje
+        } else {
+          erroresGenerales.push(mensaje)
+        }
+      }
+    }
+  }
+
+  const mensajeFinal = detalle || mensajePorDefectoSegunEstado(estado, mensajeRespaldo)
+
+  return new ErrorRespuestaAPI({
+    mensaje: mensajeFinal,
+    estado,
+    erroresPorCampo,
+    erroresGenerales,
+    respuestaId,
+  })
+}
+
+/**
+ * Extrae la estructura JSON Schema soportada desde `VersionDTO.esquema`.
  */
 export function leerEsquemaJson(bruto: Record<string, unknown>): EsquemaJsonFormulario {
   const properties: Record<string, EsquemaCampoFormulario> = {}

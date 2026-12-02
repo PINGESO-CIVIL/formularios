@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import {
+  ErrorRespuestaAPI,
   leerEsquemaJson,
   leerEsquemaUi,
   type EsquemaCampoFormulario,
@@ -10,7 +11,9 @@ import {
   type VersionFormularioContrato,
 } from "@/api/cliente"
 import {
-  enviarRespuestaSimulada,
+  enviarRespuestaDefinitiva,
+  guardarBorradorRespuesta,
+  obtenerRespuesta,
   obtenerVersionFormulario,
 } from "./renderizador-formulario.api"
 
@@ -37,7 +40,24 @@ export interface OpcionesUseRenderizadorFormulario {
   urlBase: string
   formularioId: string
   versionId: string
+  respuestaId?: string
+  sujetoTipo?: string
+  sujetoId?: string
+  alGuardarBorrador?: (
+    datos: Record<string, unknown>,
+    respuesta: RespuestaContrato,
+  ) => void
   alEnviar?: (datos: Record<string, unknown>, respuesta: RespuestaContrato) => void
+  alErrorValidacion?: (
+    erroresPorCampo: Record<string, string>,
+    error: ErrorRespuestaAPI,
+  ) => void
+}
+
+export interface ResultadoErroresServidor {
+  mensajeGeneral?: string
+  erroresGenerales: string[]
+  erroresAplicados: Record<string, string>
 }
 
 /**
@@ -84,14 +104,19 @@ export function resolverTipoCampo(
 }
 
 /**
- * Construye los valores por defecto del formulario a partir del esquema JSON.
+ * Construye los valores por defecto del formulario a partir del esquema JSON y,
+ * opcionalmente, de los datos de un borrador existente.
  */
 export function construirValoresIniciales(
   esquema: EsquemaJsonFormulario,
+  datosIniciales?: Record<string, unknown>,
 ): Record<string, unknown> {
   const valores: Record<string, unknown> = {}
   for (const [nombre, campo] of Object.entries(esquema.properties)) {
-    if (campo.default !== undefined) {
+    const valorGuardado = datosIniciales?.[nombre]
+    if (valorGuardado !== undefined && valorGuardado !== null) {
+      valores[nombre] = campo.type === "boolean" ? Boolean(valorGuardado) : valorGuardado
+    } else if (campo.default !== undefined) {
       valores[nombre] = campo.default
     } else if (campo.type === "boolean") {
       valores[nombre] = false
@@ -215,33 +240,142 @@ export function normalizarDatosEnvio(
 }
 
 /**
- * Estado y ciclo de carga/envío del microcomponente `RenderizadorFormulario`.
+ * Aplica los errores 422 devueltos por el servidor a cada campo del formulario y
+ * recoge cualquier error general o de un campo no visible para mostrarlo al usuario.
+ */
+export function aplicarErroresServidor(
+  error: unknown,
+  camposValidos: Set<string>,
+  asignarErrorCampo: (campo: string, mensaje: string) => void,
+): ResultadoErroresServidor {
+  if (!(error instanceof ErrorRespuestaAPI)) {
+    return {
+      mensajeGeneral:
+        error instanceof Error ? error.message : "Ocurrió un error inesperado.",
+      erroresGenerales: [],
+      erroresAplicados: {},
+    }
+  }
+
+  const erroresGenerales = [...error.erroresGenerales]
+  const erroresAplicados: Record<string, string> = {}
+
+  for (const [campo, mensaje] of Object.entries(error.erroresPorCampo)) {
+    if (camposValidos.has(campo)) {
+      asignarErrorCampo(campo, mensaje)
+      erroresAplicados[campo] = mensaje
+    } else {
+      erroresGenerales.push(`${campo}: ${mensaje}`)
+    }
+  }
+
+  return {
+    mensajeGeneral: error.message,
+    erroresGenerales,
+    erroresAplicados,
+  }
+}
+
+/**
+ * Estado y ciclo de carga, guardado de borrador y envío definitivo del microcomponente
+ * `RenderizadorFormulario` contra la API real (sesión en cookie, sin storage local).
  */
 export function useRenderizadorFormulario({
   urlBase,
   formularioId,
   versionId,
+  respuestaId,
+  sujetoTipo,
+  sujetoId,
+  alGuardarBorrador,
   alEnviar,
+  alErrorValidacion,
 }: OpcionesUseRenderizadorFormulario) {
-  const consulta = useQuery({
+  const [borradorId, setBorradorId] = useState<string | undefined>(respuestaId)
+  const [borradorGuardado, setBorradorGuardado] = useState<
+    RespuestaContrato | undefined
+  >()
+  const [respuestaEnviada, setRespuestaEnviada] = useState<
+    RespuestaContrato | undefined
+  >()
+  const [errorAccion, setErrorAccion] = useState<string | undefined>()
+  const [erroresGenerales, setErroresGenerales] = useState<string[]>([])
+
+  const consultaVersion = useQuery({
     queryKey: ["formularios", "version", urlBase, formularioId, versionId],
     queryFn: () => obtenerVersionFormulario(urlBase, formularioId, versionId),
     enabled: Boolean(formularioId && versionId),
     retry: false,
   })
 
-  const version = consulta.data?.version
-  const formularioMeta = consulta.data?.formulario
+  const consultaRespuesta = useQuery({
+    queryKey: ["formularios", "respuesta", urlBase, respuestaId],
+    queryFn: () => obtenerRespuesta(urlBase, respuestaId!),
+    enabled: Boolean(respuestaId),
+    retry: false,
+  })
+
+  const version = consultaVersion.data?.version
+  const formularioMeta = consultaVersion.data?.formulario
   const esquema = useMemo(
     () => (version ? leerEsquemaJson(version.esquema) : undefined),
     [version],
+  )
+  const camposValidos = useMemo(
+    () => new Set(esquema ? Object.keys(esquema.properties) : []),
+    [esquema],
   )
 
   const formulario = useForm<Record<string, unknown>>({
     defaultValues: {},
   })
 
-  const { reset, handleSubmit, control, formState } = formulario
+  const { reset, handleSubmit, control, formState, getValues, setError, clearErrors } =
+    formulario
+
+  const procesarErrorServidor = (error: unknown) => {
+    if (error instanceof ErrorRespuestaAPI && error.respuestaId) {
+      setBorradorId(error.respuestaId)
+    }
+    const resultado = aplicarErroresServidor(error, camposValidos, (campo, mensaje) => {
+      setError(campo, { type: "server", message: mensaje })
+    })
+    setErrorAccion(resultado.mensajeGeneral)
+    setErroresGenerales(resultado.erroresGenerales)
+    if (error instanceof ErrorRespuestaAPI && alErrorValidacion) {
+      alErrorValidacion(resultado.erroresAplicados, error)
+    }
+  }
+
+  const mutacionBorrador = useMutation({
+    mutationFn: (datos: Record<string, unknown>) => {
+      if (!version || !esquema) {
+        throw new Error("No hay una versión cargada para guardar el borrador.")
+      }
+      const normalizados = normalizarDatosEnvio(datos, esquema)
+      return guardarBorradorRespuesta(urlBase, {
+        respuestaId: borradorId,
+        formularioId: version.formulario_id,
+        versionId: version.id,
+        sujetoTipo,
+        sujetoId,
+        datos: normalizados,
+      })
+    },
+    onMutate: () => {
+      clearErrors()
+      setErrorAccion(undefined)
+      setErroresGenerales([])
+    },
+    onSuccess: (respuesta, datosOriginales) => {
+      setBorradorId(respuesta.id)
+      setBorradorGuardado(respuesta)
+      if (esquema && alGuardarBorrador) {
+        alGuardarBorrador(normalizarDatosEnvio(datosOriginales, esquema), respuesta)
+      }
+    },
+    onError: procesarErrorServidor,
+  })
 
   const mutacionEnvio = useMutation({
     mutationFn: (datos: Record<string, unknown>) => {
@@ -249,49 +383,99 @@ export function useRenderizadorFormulario({
         throw new Error("No hay una versión cargada para enviar.")
       }
       const normalizados = normalizarDatosEnvio(datos, esquema)
-      return enviarRespuestaSimulada(urlBase, {
+      return enviarRespuestaDefinitiva(urlBase, {
+        respuestaId: borradorId,
         formularioId: version.formulario_id,
         versionId: version.id,
+        sujetoTipo,
+        sujetoId,
         datos: normalizados,
       })
     },
+    onMutate: () => {
+      clearErrors()
+      setErrorAccion(undefined)
+      setErroresGenerales([])
+    },
     onSuccess: (respuesta, datosOriginales) => {
+      setBorradorId(respuesta.id)
+      setBorradorGuardado(undefined)
+      setRespuestaEnviada(respuesta)
       if (esquema && alEnviar) {
         alEnviar(normalizarDatosEnvio(datosOriginales, esquema), respuesta)
       }
     },
+    onError: procesarErrorServidor,
   })
 
-  const { reset: reiniciarMutacion } = mutacionEnvio
+  const { reset: reiniciarEnvio } = mutacionEnvio
+  const { reset: reiniciarBorrador } = mutacionBorrador
+  const respuestaInicial = consultaRespuesta.data
 
   useEffect(() => {
-    if (esquema) {
-      reset(construirValoresIniciales(esquema))
-      reiniciarMutacion()
+    if (!esquema) {
+      return
     }
-  }, [esquema, reset, reiniciarMutacion])
+    reset(construirValoresIniciales(esquema, respuestaInicial?.datos))
+    reiniciarEnvio()
+    reiniciarBorrador()
+    setErrorAccion(undefined)
+    setErroresGenerales([])
+    if (respuestaInicial) {
+      setBorradorId(respuestaInicial.id)
+      if (respuestaInicial.estado === "enviada") {
+        setRespuestaEnviada(respuestaInicial)
+        setBorradorGuardado(undefined)
+      } else {
+        setBorradorGuardado(respuestaInicial)
+        setRespuestaEnviada(undefined)
+      }
+    } else {
+      setBorradorId(respuestaId)
+      setBorradorGuardado(undefined)
+      setRespuestaEnviada(undefined)
+    }
+  }, [esquema, respuestaId, respuestaInicial, reset, reiniciarEnvio, reiniciarBorrador])
 
   const secciones = useMemo(() => (version ? resolverSecciones(version) : []), [version])
+
+  const manejarGuardarBorrador = () => {
+    mutacionBorrador.mutate(getValues())
+  }
 
   const manejarEnvio = handleSubmit((valores) => {
     mutacionEnvio.mutate(valores)
   })
 
+  const errorCarga =
+    consultaVersion.error instanceof Error
+      ? consultaVersion.error.message
+      : consultaRespuesta.error instanceof Error
+        ? consultaRespuesta.error.message
+        : undefined
+
   return {
     formulario: formularioMeta,
     version,
     secciones,
-    cargando: consulta.isPending,
-    errorCarga: consulta.error instanceof Error ? consulta.error.message : undefined,
+    cargando:
+      consultaVersion.isPending || (Boolean(respuestaId) && consultaRespuesta.isPending),
+    errorCarga,
     reintentar: () => {
-      void consulta.refetch()
+      void consultaVersion.refetch()
+      if (respuestaId) {
+        void consultaRespuesta.refetch()
+      }
     },
     control,
     errores: formState.errors,
+    guardandoBorrador: mutacionBorrador.isPending,
+    borradorGuardado,
     enviando: mutacionEnvio.isPending,
-    errorEnvio:
-      mutacionEnvio.error instanceof Error ? mutacionEnvio.error.message : undefined,
-    respuestaEnviada: mutacionEnvio.data,
+    errorEnvio: errorAccion,
+    erroresGenerales,
+    respuestaEnviada,
+    manejarGuardarBorrador,
     manejarEnvio,
   }
 }
