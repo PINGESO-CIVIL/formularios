@@ -6,12 +6,21 @@ export type PathsAPI = paths
 export type FormularioContrato = components["schemas"]["FormularioDTO"]
 export type VersionFormularioContrato = components["schemas"]["VersionDTO"]
 export type RespuestaContrato = components["schemas"]["RespuestaDTO"]
+export type ListarFormulariosSalida = components["schemas"]["ListarFormulariosOutputBody"]
+export type ListarRespuestasSalida = components["schemas"]["ListarRespuestasOutputBody"]
+export type EditarVersionBody = components["schemas"]["EditarVersionInputBody"]
+export type CrearVersionBody = components["schemas"]["CuerpoCrearVersion"]
 export type CrearRespuestaBody = components["schemas"]["IniciarRespuestaInputBody"]
 export type GuardarBorradorBody = components["schemas"]["GuardarBorradorInputBody"]
 export type EnviarRespuestaBody = components["schemas"]["EnviarRespuestaInputBody"]
 export type ErrorCampoContrato = components["schemas"]["ErrorCampo"]
 export type ErrorValidacionContrato = components["schemas"]["ErrorValidacion"]
 export type ErrorModeloContrato = components["schemas"]["ErrorModel"]
+
+/** Permisos oficiales declarados en `x-permiso` del contrato OpenAPI (DAS §6). */
+export const PERMISO_FORMULARIOS_ADMINISTRAR = "formularios:administrar"
+export const PERMISO_RESPUESTAS_OPERAR = "respuestas:operar"
+export const PERMISO_RESPUESTAS_ADMINISTRAR = "respuestas:administrar"
 
 /**
  * Definición de un campo en JSON Schema 2020-12 soportada por el renderizador

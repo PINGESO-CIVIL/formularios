@@ -1,15 +1,47 @@
 export {
   RenderizadorFormulario,
+  VistaPreviaFormulario,
   VistaRenderizadorFormulario,
   type ClasesRenderizador,
   type PropsRenderizadorFormulario,
+  type PropsVistaPreviaFormulario,
   type PropsVistaRenderizador,
   type PropsWidgetCampo,
   type RegistroWidgets,
   type TextosRenderizador,
 } from "./componentes/renderizador-formulario/renderizador-formulario"
 export {
+  ListadoFormularios,
+  VistaListadoFormularios,
+  type ClasesListadoFormularios,
+  type PropsListadoFormularios,
+  type PropsVistaListadoFormularios,
+  type TextosListadoFormularios,
+} from "./componentes/listado-formularios/listado-formularios"
+export type { FiltroEstadoFormulario } from "./componentes/listado-formularios/listado-formularios.api"
+export {
+  EditorVersion,
+  VistaEditorVersion,
+  type ClasesEditorVersion,
+  type PropsEditorVersion,
+  type PropsVistaEditorVersion,
+  type PropsVistaPreviaVersion,
+  type TextosEditorVersion,
+} from "./componentes/editor-version/editor-version"
+export {
+  ListadoRespuestas,
+  VistaListadoRespuestas,
+  type ClasesListadoRespuestas,
+  type PropsListadoRespuestas,
+  type PropsVistaListadoRespuestas,
+  type TextosListadoRespuestas,
+} from "./componentes/listado-respuestas/listado-respuestas"
+export type { FiltroEstadoRespuesta } from "./componentes/listado-respuestas/listado-respuestas.api"
+export {
   ErrorRespuestaAPI,
+  PERMISO_FORMULARIOS_ADMINISTRAR,
+  PERMISO_RESPUESTAS_ADMINISTRAR,
+  PERMISO_RESPUESTAS_OPERAR,
   crearClienteAPI,
   extraerCampoDesdePuntero,
   leerEsquemaJson,
@@ -17,6 +49,8 @@ export {
   parsearErrorAPI,
   type ConfiguracionUiCampo,
   type CrearRespuestaBody,
+  type CrearVersionBody,
+  type EditarVersionBody,
   type EnviarRespuestaBody,
   type ErrorCampoContrato,
   type ErrorModeloContrato,
@@ -26,6 +60,8 @@ export {
   type EsquemaUiFormulario,
   type FormularioContrato,
   type GuardarBorradorBody,
+  type ListarFormulariosSalida,
+  type ListarRespuestasSalida,
   type PathsAPI,
   type RespuestaContrato,
   type SeccionUiFormulario,
