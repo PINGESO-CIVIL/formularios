@@ -69,6 +69,8 @@ hotspots revisados, duplicación menor al 3 % y cobertura de al menos 60 % en c�
 nuevo. Adjunta al PR el SHA, el resultado del Quality Gate y una captura de sus
 condiciones. Las métricas globales que imprime el contenedor sirven como contexto.
 
+Consulta el [resultado de SonarQube para el Hito 2](docs/evidencia/sonarqube-hito-2.md).
+
 Para detener el ambiente de análisis, ejecuta
 `docker compose -f docker-compose.sonar.yaml down`. Los datos de SonarQube quedan
 en los volúmenes de Compose.
