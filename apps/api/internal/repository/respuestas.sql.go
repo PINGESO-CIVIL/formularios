@@ -112,7 +112,7 @@ SET estado = 'enviada',
     hash_contenido = $2,
     actualizado_en = $3,
     enviada_en = $4
-WHERE id = $5 AND estado = 'borrador'
+WHERE id = $5
 `
 
 type EnviarRespuestaParams struct {
@@ -125,6 +125,8 @@ type EnviarRespuestaParams struct {
 
 // Transición atómica borrador -> enviada (RN-FOR-04, RN-FOR-07, MF-27).
 // Dos envíos concurrentes compiten sobre la fila: solo uno afecta 1 fila; el resto recibe 0.
+// EVIDENCIA DEL DAS §9 (NO INTEGRAR): se quitó a propósito la guarda
+// "AND estado = 'borrador'" para demostrar que el e2e con golden detecta el doble envío.
 func (q *Queries) EnviarRespuesta(ctx context.Context, arg EnviarRespuestaParams) (int64, error) {
 	result, err := q.db.Exec(ctx, enviarRespuesta,
 		arg.Datos,

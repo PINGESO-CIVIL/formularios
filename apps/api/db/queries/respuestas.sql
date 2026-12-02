@@ -38,7 +38,9 @@ SET estado = 'enviada',
     hash_contenido = @hash_contenido,
     actualizado_en = @actualizado_en,
     enviada_en = @enviada_en
-WHERE id = @id AND estado = 'borrador';
+-- EVIDENCIA DEL DAS §9 (NO INTEGRAR): se quitó a propósito la guarda
+-- "AND estado = 'borrador'" para demostrar que el e2e con golden detecta el doble envío.
+WHERE id = @id;
 
 -- name: ListarRespuestas :many
 SELECT id, formulario_id, version_id, estado, sujeto_tipo, sujeto_id, datos,

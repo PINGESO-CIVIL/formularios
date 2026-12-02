@@ -36,6 +36,8 @@ type Querier interface {
 	CrearVersion(ctx context.Context, arg CrearVersionParams) error
 	// Transición atómica borrador -> enviada (RN-FOR-04, RN-FOR-07, MF-27).
 	// Dos envíos concurrentes compiten sobre la fila: solo uno afecta 1 fila; el resto recibe 0.
+	// EVIDENCIA DEL DAS §9 (NO INTEGRAR): se quitó a propósito la guarda
+	// "AND estado = 'borrador'" para demostrar que el e2e con golden detecta el doble envío.
 	EnviarRespuesta(ctx context.Context, arg EnviarRespuestaParams) (int64, error)
 	// Solo actualiza mientras siga en estado borrador; 0 filas indica inexistente o ya enviada (RN-FOR-04).
 	GuardarBorradorRespuesta(ctx context.Context, arg GuardarBorradorRespuestaParams) (int64, error)
