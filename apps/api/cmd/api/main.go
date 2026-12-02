@@ -25,8 +25,7 @@ import (
 	httpadapter "github.com/PINGESO-CIVIL/formularios/apps/api/internal/api"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/config"
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
-	postgres "github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
-	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
+	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store"
 )
 
 // nombreServicio identifica al servicio en los logs.
@@ -77,7 +76,7 @@ func levantarServidor(ctx context.Context) error {
 		With("servicio", nombreServicio, "version", version)
 	slog.SetDefault(logger)
 
-	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
+	pool, err := store.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		// El error de pgx puede incluir la cadena de conexión: no se propaga.
 		return errors.New("no se pudo preparar la conexión a PostgreSQL: revise DATABASE_URL")
@@ -87,17 +86,21 @@ func levantarServidor(ctx context.Context) error {
 	registro := prometheus.NewRegistry()
 	registro.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
-	// Hito 1: datos simulados en memoria; en el Hito 2 se reemplaza por PostgreSQL.
-	servicioRespuestas := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
-	servicioFormularios := service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios())
+	// Formularios, versiones, respuestas y auditoría persisten en PostgreSQL (issues #9 y #11).
+	repoFormularios := store.NuevoRepositorioFormularios(pool)
+	servicioFormularios := service.NuevoServicioFormularios(repoFormularios)
+	servicioRespuestas := service.NuevoServicioRespuestas(store.NuevoRepositorioRespuestas(pool), repoFormularios)
+	servicioAuditoria := service.NuevoServicioAuditoria(store.NuevoRepositorioAuditoria(pool))
 
 	router := httpadapter.NewRouter(httpadapter.RouterDeps{
 		Readiness:    []httpadapter.ReadinessCheck{{Name: "postgres", Check: pool.Ping}},
 		Metrics:      registro,
 		PublicarDocs: cfg.PublicaDocs(),
 		Logger:       logger,
+		Autenticador: httpadapter.NuevoAutenticadorJWKS(cfg.AuthJWKSURL),
 		Respuestas:   servicioRespuestas,
 		Formularios:  servicioFormularios,
+		Auditoria:    servicioAuditoria,
 	})
 
 	srv := &http.Server{

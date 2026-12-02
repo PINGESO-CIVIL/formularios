@@ -1,9 +1,9 @@
 # Análisis de SonarQube en local (DAS §7), sin instalar Go ni Node en el equipo:
 #
-#   docker compose -f docker-compose.sonar.yaml up --build analisis
+#   docker compose -f docker-compose.sonar.yaml run --build --rm analisis
 #
-# Levanta SonarQube (http://127.0.0.1:9000), genera la cobertura de Go y del front dentro
-# de la imagen, analiza el repo e imprime el Quality Gate y las métricas. SonarQube queda
+# Levanta SonarQube (http://127.0.0.1:9000) y una base PostgreSQL para los E2E.
+# Genera ambos reportes de cobertura, analiza el repo y muestra el Quality Gate. SonarQube queda
 # arriba para ver el detalle; se apaga con:
 #
 #   docker compose -f docker-compose.sonar.yaml down
@@ -13,6 +13,30 @@
 name: formularios-sonar
 
 services:
+  postgres-pruebas:
+    image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: formularios_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d formularios_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migraciones-pruebas:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.migrate
+    environment:
+      DATABASE_URL: &base-pruebas postgres://postgres:postgres@postgres-pruebas:5432/formularios_test?sslmode=disable
+    depends_on:
+      postgres-pruebas:
+        condition: service_healthy
+    restart: "no"
+
   sonarqube:
     image: sonarqube:26.11.0.134175-community@sha256:7b2296713a92b8ea0dd7a083a25faadc59376c9a1e6daf2744a89711c54ea1ba
     environment:
@@ -45,9 +69,12 @@ services:
       SONAR_HOST_URL: http://sonarqube:9000
       SONAR_ADMIN_USER: admin
       SONAR_ADMIN_PASSWORD: ${SONAR_ADMIN_PASSWORD:-admin}
+      TEST_DATABASE_URL: *base-pruebas
     depends_on:
       sonarqube:
         condition: service_healthy
+      migraciones-pruebas:
+        condition: service_completed_successfully
     restart: "no"
 
 volumes:

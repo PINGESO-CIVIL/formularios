@@ -20,12 +20,14 @@ const (
 )
 
 // RepositorioFormularios guarda formularios y versiones en memoria, seguro para uso
-// concurrente. Replica las restricciones de PostgreSQL: un borrador por formulario y
-// número de versión único por formulario.
+// concurrente. Replica las restricciones de PostgreSQL: código único, un borrador por
+// formulario, número de versión único y cambios solo sobre formularios activos y
+// versiones en borrador. Guarda la auditoría de cada cambio exitoso.
 type RepositorioFormularios struct {
 	mu          sync.RWMutex
 	formularios map[string]service.Formulario
 	versiones   map[string]service.Version
+	auditoria   []service.Auditoria
 }
 
 // NuevoRepositorioFormularios crea el repositorio precargado con datos genéricos.
@@ -43,10 +45,25 @@ func NuevoRepositorioFormularios() *RepositorioFormularios {
 	return r
 }
 
-func (r *RepositorioFormularios) CrearFormulario(_ context.Context, f service.Formulario) (service.Formulario, error) {
+// Auditoria devuelve una copia de los registros de auditoría, en orden de escritura.
+func (r *RepositorioFormularios) Auditoria() []service.Auditoria {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return slices.Clone(r.auditoria)
+}
+
+func (r *RepositorioFormularios) CrearFormulario(_ context.Context, f service.Formulario, a service.Auditoria) (service.Formulario, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if f.Codigo != "" {
+		for _, otro := range r.formularios {
+			if otro.Codigo == f.Codigo {
+				return service.Formulario{}, service.ErrCodigoDuplicado
+			}
+		}
+	}
 	r.formularios[f.ID] = clonarFormulario(f)
+	r.auditoria = append(r.auditoria, a)
 	return r.conVigente(f), nil
 }
 
@@ -60,14 +77,22 @@ func (r *RepositorioFormularios) ObtenerFormulario(_ context.Context, id string)
 	return r.conVigente(f), nil
 }
 
-func (r *RepositorioFormularios) ActualizarFormulario(_ context.Context, f service.Formulario) (service.Formulario, error) {
+// ActualizarFormulario solo modifica formularios activos, como el UPDATE ... WHERE
+// estado = 'activo' de PostgreSQL. El código no cambia después de creado.
+func (r *RepositorioFormularios) ActualizarFormulario(_ context.Context, f service.Formulario, a service.Auditoria) (service.Formulario, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, existe := r.formularios[f.ID]; !existe {
+	actual, existe := r.formularios[f.ID]
+	if !existe {
 		return service.Formulario{}, service.ErrFormularioNoEncontrado
 	}
+	if actual.Estado == service.EstadoFormularioArchivado {
+		return service.Formulario{}, service.ErrFormularioArchivado
+	}
+	f.Codigo = actual.Codigo
 	f.VersionVigente = nil // se calcula, no se guarda
 	r.formularios[f.ID] = clonarFormulario(f)
+	r.auditoria = append(r.auditoria, a)
 	return r.conVigente(f), nil
 }
 
@@ -81,6 +106,9 @@ func (r *RepositorioFormularios) ListarFormularios(_ context.Context, filtro ser
 			continue
 		}
 		if filtro.Categoria != "" && f.Categoria != filtro.Categoria {
+			continue
+		}
+		if filtro.Codigo != "" && f.Codigo != filtro.Codigo {
 			continue
 		}
 		if busqueda != "" && !strings.Contains(strings.ToLower(f.Nombre), busqueda) {
@@ -98,11 +126,15 @@ func (r *RepositorioFormularios) ListarFormularios(_ context.Context, filtro ser
 	return paginar(todos, filtro.Limite, filtro.Desplazamiento), len(todos), nil
 }
 
-func (r *RepositorioFormularios) CrearVersion(_ context.Context, v service.Version) (service.Version, error) {
+func (r *RepositorioFormularios) CrearVersion(_ context.Context, v service.Version, a service.Auditoria) (service.Version, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, existe := r.formularios[v.FormularioID]; !existe {
+	f, existe := r.formularios[v.FormularioID]
+	if !existe {
 		return service.Version{}, service.ErrFormularioNoEncontrado
+	}
+	if f.Estado == service.EstadoFormularioArchivado {
+		return service.Version{}, service.ErrFormularioArchivado
 	}
 	for _, otra := range r.versiones {
 		if otra.FormularioID != v.FormularioID {
@@ -116,6 +148,7 @@ func (r *RepositorioFormularios) CrearVersion(_ context.Context, v service.Versi
 		}
 	}
 	r.versiones[v.ID] = clonarVersion(v)
+	r.auditoria = append(r.auditoria, a)
 	return clonarVersion(v), nil
 }
 
@@ -131,7 +164,7 @@ func (r *RepositorioFormularios) ObtenerVersion(_ context.Context, formularioID,
 
 // ActualizarVersion solo modifica borradores, como el UPDATE ... WHERE estado = 'borrador'
 // que usará PostgreSQL (RN-FOR-01).
-func (r *RepositorioFormularios) ActualizarVersion(_ context.Context, v service.Version) (service.Version, error) {
+func (r *RepositorioFormularios) ActualizarVersion(_ context.Context, v service.Version, a service.Auditoria) (service.Version, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	actual, existe := r.versiones[v.ID]
@@ -142,6 +175,7 @@ func (r *RepositorioFormularios) ActualizarVersion(_ context.Context, v service.
 		return service.Version{}, service.ErrVersionInmutable
 	}
 	r.versiones[v.ID] = clonarVersion(v)
+	r.auditoria = append(r.auditoria, a)
 	return clonarVersion(v), nil
 }
 

@@ -14,10 +14,16 @@ import (
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/store/memoria"
 )
 
+func nuevoServicioRespuestasMemoria() *service.Respuestas {
+	return service.NuevoServicioRespuestas(
+		memoria.NuevoRepositorioRespuestas(),
+		memoria.NuevoRepositorioFormularios(),
+	)
+}
+
 func TestRepositorioMemoriaPrecargaDatosGenericosSinNombresDeProductos(t *testing.T) {
 	ctx := context.Background()
-	repo := memoria.NuevoRepositorioRespuestas()
-	svc := service.NuevoServicioRespuestasSimulado(repo)
+	svc := nuevoServicioRespuestasMemoria()
 
 	pagina, err := svc.Listar(ctx, service.FiltroRespuestas{})
 	require.NoError(t, err)
@@ -38,21 +44,24 @@ func TestRepositorioMemoriaPrecargaDatosGenericosSinNombresDeProductos(t *testin
 	assert.Contains(t, contenido, "acepta_terminos")
 }
 
-func TestServicioRespuestasSimuladoValidaYProtegeInmutabilidad(t *testing.T) {
+func TestServicioRespuestasValidaYProtegeInmutabilidad(t *testing.T) {
 	ctx := context.Background()
-	svc := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+	svc := nuevoServicioRespuestasMemoria()
 
-	// Enviar consentimiento con acepta_terminos=false devuelve ErrorValidacion por campo (RN-FOR-06).
+	// Enviar consentimiento con datos faltantes/inválidos devuelve ErrorValidacion por campo (RN-FOR-06).
 	creada, err := svc.Iniciar(ctx, service.IniciarRespuestaEntrada{
 		FormularioID: memoria.IDFormularioConsentimiento,
 		VersionID:    memoria.IDVersionConsentimiento,
 		SujetoTipo:   "participante",
 		SujetoID:     "PA-0099",
-		Datos:        map[string]any{"acepta_terminos": false},
+		Datos:        map[string]any{"autoriza_contacto": false},
 	})
 	require.NoError(t, err)
 
-	_, err = svc.Enviar(ctx, service.EnviarRespuestaEntrada{ID: creada.ID})
+	_, err = svc.Enviar(ctx, service.EnviarRespuestaEntrada{
+		ID:    creada.ID,
+		Datos: map[string]any{"acepta_terminos": false, "fecha_aceptacion": "2026-12-01"},
+	})
 	require.Error(t, err)
 
 	var errVal *service.ErrorValidacion
@@ -73,7 +82,7 @@ func TestServicioRespuestasSimuladoValidaYProtegeInmutabilidad(t *testing.T) {
 
 func TestPropiedadYVisibilidadRespuestasPorActor(t *testing.T) {
 	ctx := context.Background()
-	svc := service.NuevoServicioRespuestasSimulado(memoria.NuevoRepositorioRespuestas())
+	svc := nuevoServicioRespuestasMemoria()
 
 	const (
 		actorA = "11111111-1111-4111-8111-111111111111"
