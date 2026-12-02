@@ -58,6 +58,17 @@ Los campos obligatorios se listan en `required` en la raíz.
 - `$ref` solo hacia el mismo esquema (por ejemplo `#/$defs/direccion`): el servidor nunca
   descarga ni lee esquemas externos (`https://`, `file://`).
 
+**Esquema UI (`esquema_ui`)** (al crear, editar y publicar una versión; errores 422 con
+punteros desde `/esquema_ui`):
+
+- Todas las claves son opcionales (`{}` es válido).
+- Límites estructurales propios: hasta 8 niveles de anidación y hasta 2.000 elementos en
+  total (además del límite de 256 KiB del cuerpo).
+- Valida la estructura de las claves definidas por el contrato (`orden`, `secciones` con
+  `titulo`/`campos`/`descripcion` opcional, y `campos.<c>` con `widget`, `etiqueta`,
+  `ayuda`, `marcador` y `visible_si: {campo, igual}`), manteniendo extensibilidad para
+  claves adicionales del frontend.
+
 **Datos de una respuesta** (errores 422 con punteros desde `/datos`, mensajes en español y
 sin repetir el valor enviado):
 
