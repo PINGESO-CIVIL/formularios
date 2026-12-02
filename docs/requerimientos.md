@@ -6,8 +6,9 @@
 > [DAS](referencia/das.md), [Hitos 1 y 2](referencia/hitos-1-y-2.md) y
 > [`ADR-0004`](adr/ADR-0004-adopcion-das.md).
 >
-> **Estado:** Propuesta para validación del equipo en PR (Hito 1). Los IDs
-> `RF-FOR-xx`, `RNF-FOR-xx` y `RN-FOR-xx` se usan en commits, PRs, pruebas y en
+> **Estado:** Catálogo validado e integrado por el equipo en Hito 1 (PRs #33, #34,
+> #37, #45 y #48) y vigente para Hito 2. Los IDs `RF-FOR-xx`, `RNF-FOR-xx` y
+> `RN-FOR-xx` se usan en commits, PRs, pruebas y en
 > [`docs/modos-de-falla.md`](modos-de-falla.md). Se preservan los IDs ya
 > referenciados en el repositorio (`RF-FOR-01`, `RF-FOR-04`, `RN-FOR-01`,
 > `RN-FOR-04`).
@@ -43,9 +44,10 @@ evalúa por permiso del claim `permisos` del JWT, nunca por nombre de rol.
 | `respuestas:operar`       | Iniciar, guardar borrador, enviar y consultar las propias respuestas (`sub`) |
 | `respuestas:administrar`  | Consultar y filtrar respuestas de todos los usuarios                         |
 
-> Nota: los nombres de permisos propuestos requieren registro en el catálogo de
-> `usuarios-roles` (PT6); ver [`docs/preguntas-abiertas.md`](preguntas-abiertas.md)
-> (#3 y #15).
+> Nota: en `GET /api/respuestas` y `GET /api/respuestas/{id}` el contrato publica
+> `x-permiso: respuestas:operar` y `x-permiso-alternativo: respuestas:administrar`.
+> Los nombres de permisos requieren registro en el catálogo de `usuarios-roles`
+> (PT6); ver [`docs/preguntas-abiertas.md`](preguntas-abiertas.md) (#3).
 
 ## Requerimientos funcionales (RF-FOR)
 
