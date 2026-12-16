@@ -2,7 +2,7 @@
 # Imagen del análisis de SonarQube local (DAS §7). La usa docker-compose.sonar.yaml.
 # Genera LCOV en el build y prepara las dependencias de Go para los E2E en ejecución.
 
-FROM golang:1.26.11-alpine3.23@sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a AS go
+FROM golang:1.26.12-alpine3.24@sha256:331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef AS go
 
 FROM node:22.22.0-alpine3.23@sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34 AS cobertura
 COPY --from=go /usr/local/go /usr/local/go

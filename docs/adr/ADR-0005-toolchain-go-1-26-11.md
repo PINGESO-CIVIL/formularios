@@ -2,6 +2,7 @@
 
 - Estado: aceptado (aprobado por el jefe de proyecto el 2026-11-28, PR #42)
 - Fecha: 2026-11-28
+- Reemplazado por: [`ADR-0008`](ADR-0008-toolchain-go-1-26-12.md), cuando se apruebe
 - Modifica: ADR-0004 (sección "Desviaciones registradas")
 
 ## Contexto
