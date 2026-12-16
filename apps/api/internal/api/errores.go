@@ -281,6 +281,8 @@ func traducirErrorServicio(err error) error {
 		return huma.Error409Conflict("Ya existe una respuesta registrada para este usuario y sujeto en este formulario.")
 	case errors.Is(err, service.ErrSinPermiso):
 		return huma.Error403Forbidden("No tiene permiso para acceder a esta respuesta.")
+	case errors.Is(err, context.DeadlineExceeded):
+		return huma.Error503ServiceUnavailable(mensajePlazoVencido)
 	default:
 		// Se devuelve tal cual: Huma lo convierte en 500 con errorSinDetallesInternos,
 		// que registra la causa con su request_id y responde sin ella.

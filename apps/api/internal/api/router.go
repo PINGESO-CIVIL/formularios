@@ -95,6 +95,7 @@ func servidor(deps RouterDeps) (*chi.Mux, huma.API) {
 	if deps.Autenticador != nil {
 		api.UseMiddleware(middlewareAutorizacion(api, deps.Autenticador))
 	}
+	api.UseMiddleware(middlewarePlazo(plazoOperacion))
 
 	registrarFormularios(api, deps.Formularios)
 	registrarRespuestas(api, deps.Respuestas)

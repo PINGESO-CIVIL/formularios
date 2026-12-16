@@ -10,6 +10,9 @@ import (
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/service"
 )
 
+// maxBytesRespuesta limita el cuerpo de las operaciones que reciben datos de una respuesta.
+const maxBytesRespuesta = 256 * 1024
+
 // RespuestaDTO representa una respuesta de formulario en el contrato HTTP.
 type RespuestaDTO struct {
 	ID            string         `json:"id" format:"uuid" example:"30000000-0000-4000-8000-000000000001" doc:"Identificador único de la respuesta"`
@@ -111,6 +114,7 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 		Description:   "Crea una respuesta en estado borrador asociada a una versión publicada de un formulario activo (RF-FOR-07).",
 		Tags:          []string{"Respuestas"},
 		DefaultStatus: http.StatusCreated,
+		MaxBodyBytes:  maxBytesRespuesta,
 		Errors:        erroresMutacion,
 	}, permisoRespuestasOperar), func(ctx context.Context, input *IniciarRespuestaInput) (*RespuestaOutput, error) {
 		if svc == nil {
@@ -133,13 +137,14 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 	documentar422(api, http.MethodPost, "/api/respuestas", "Error de validación en los campos de la solicitud", ejemplosValidacionIniciar())
 
 	huma.Register(api, conPermiso(huma.Operation{
-		OperationID: "guardarBorradorRespuesta",
-		Method:      http.MethodPut,
-		Path:        "/api/respuestas/{id}",
-		Summary:     "Guarda el avance parcial de una respuesta en borrador",
-		Description: "Actualiza los datos de una respuesta mientras se encuentre en estado borrador (RF-FOR-08). Responde 409 si ya fue enviada.",
-		Tags:        []string{"Respuestas"},
-		Errors:      erroresMutacion,
+		OperationID:  "guardarBorradorRespuesta",
+		Method:       http.MethodPut,
+		Path:         "/api/respuestas/{id}",
+		Summary:      "Guarda el avance parcial de una respuesta en borrador",
+		Description:  "Actualiza los datos de una respuesta mientras se encuentre en estado borrador (RF-FOR-08). Responde 409 si ya fue enviada.",
+		Tags:         []string{"Respuestas"},
+		MaxBodyBytes: maxBytesRespuesta,
+		Errors:       erroresMutacion,
 	}, permisoRespuestasOperar), func(ctx context.Context, input *GuardarBorradorInput) (*RespuestaOutput, error) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")
@@ -158,13 +163,14 @@ func registrarRespuestas(api huma.API, svc service.ServicioRespuestas) {
 	documentar422(api, http.MethodPut, "/api/respuestas/{id}", "Error de validación en los campos del borrador", ejemplosValidacionBorrador())
 
 	huma.Register(api, conPermiso(huma.Operation{
-		OperationID: "enviarRespuesta",
-		Method:      http.MethodPost,
-		Path:        "/api/respuestas/{id}/enviar",
-		Summary:     "Valida y envía definitivamente una respuesta",
-		Description: "Valida los datos contra el esquema de la versión publicada, calcula hash_contenido y cambia el estado a enviada de forma inmutable (RF-FOR-09). Si hay errores de validación devuelve 422 con errores por campo (puntero JSON y mensaje en español).",
-		Tags:        []string{"Respuestas"},
-		Errors:      erroresMutacion,
+		OperationID:  "enviarRespuesta",
+		Method:       http.MethodPost,
+		Path:         "/api/respuestas/{id}/enviar",
+		Summary:      "Valida y envía definitivamente una respuesta",
+		Description:  "Valida los datos contra el esquema de la versión publicada, calcula hash_contenido y cambia el estado a enviada de forma inmutable (RF-FOR-09). Si hay errores de validación devuelve 422 con errores por campo (puntero JSON y mensaje en español).",
+		Tags:         []string{"Respuestas"},
+		MaxBodyBytes: maxBytesRespuesta,
+		Errors:       erroresMutacion,
 	}, permisoRespuestasOperar), func(ctx context.Context, input *EnviarRespuestaInput) (*RespuestaOutput, error) {
 		if svc == nil {
 			return nil, huma.Error503ServiceUnavailable("El servicio de respuestas no está disponible.")

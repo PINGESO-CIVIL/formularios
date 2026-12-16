@@ -29,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
 	"github.com/PINGESO-CIVIL/formularios/apps/api/internal/pruebajwt"
@@ -89,6 +90,7 @@ type apiReal struct {
 	logs    *bufferSeguro
 	emisor  *pruebajwt.Emisor
 	token   string
+	pool    *pgxpool.Pool // misma base de la API, para preparar o revisar el escenario
 }
 
 // levantarAPI arranca el binario con la configuración del DAS §5 en la zona horaria dada,
@@ -146,6 +148,7 @@ func levantarAPI(t *testing.T, zona string) *apiReal {
 		logs:    logs,
 		emisor:  emisor,
 		token:   emisor.Firmar(t, pruebajwt.Claims(actorGolden, "formularios:administrar")),
+		pool:    pool,
 	}
 	a.esperarDisponible(terminado)
 	return a

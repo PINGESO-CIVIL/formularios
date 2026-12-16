@@ -413,6 +413,10 @@ func (s *Formularios) PublicarVersion(ctx context.Context, formularioID, version
 	if err := ValidarEsquemaUI(actual.EsquemaUI); err != nil {
 		return Version{}, err
 	}
+	// Un borrador puede quedar a medio editar; lo publicado es inmutable y debe calzar.
+	if err := validarReferenciasUI(actual.Esquema, actual.EsquemaUI); err != nil {
+		return Version{}, err
+	}
 	instante := s.ahora()
 	actual.Estado = EstadoVersionPublicada
 	actual.PublicadaPor = actorOSimulado(actorID)

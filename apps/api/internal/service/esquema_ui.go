@@ -169,3 +169,50 @@ func validarVisibleSiUI(v any, puntero string, agregar func(string, string)) {
 		agregar(puntero+"/igual", "Este campo es obligatorio.")
 	}
 }
+
+// validarReferenciasUI verifica que cada campo nombrado en esquemaUI (orden, secciones,
+// campos y visible_si) exista en las properties de esquema (MF-32). Supone que
+// ValidarEsquemaUI ya aceptó la estructura, así que ignora lo que no tenga la forma esperada.
+func validarReferenciasUI(esquema, esquemaUI map[string]any) error {
+	propiedades, _ := esquema["properties"].(map[string]any)
+	var errores []ErrorCampo
+	revisar := func(nombre, puntero string) {
+		if _, existe := propiedades[nombre]; !existe {
+			errores = append(errores, ErrorCampo{Puntero: puntero, Mensaje: "El campo no existe en el esquema."})
+		}
+	}
+	revisarLista := func(v any, puntero string) {
+		lista, _ := v.([]any)
+		for i, item := range lista {
+			if nombre, ok := item.(string); ok {
+				revisar(nombre, fmt.Sprintf("%s/%d", puntero, i))
+			}
+		}
+	}
+
+	revisarLista(esquemaUI["orden"], "/esquema_ui/orden")
+	secciones, _ := esquemaUI["secciones"].([]any)
+	for i, item := range secciones {
+		seccion, _ := item.(map[string]any)
+		revisarLista(seccion["campos"], fmt.Sprintf("/esquema_ui/secciones/%d/campos", i))
+	}
+	campos, _ := esquemaUI["campos"].(map[string]any)
+	for nombre, item := range campos {
+		base := "/esquema_ui/campos/" + escaparPuntero(nombre)
+		revisar(nombre, base)
+		configuracion, _ := item.(map[string]any)
+		visibleSi, _ := configuracion["visible_si"].(map[string]any)
+		if otro, ok := visibleSi["campo"].(string); ok {
+			revisar(otro, base+"/visible_si/campo")
+		}
+	}
+
+	if len(errores) == 0 {
+		return nil
+	}
+	sort.SliceStable(errores, func(i, j int) bool { return errores[i].Puntero < errores[j].Puntero })
+	return &ErrorValidacion{
+		Detalle: "El esquema de presentación (esquema_ui) nombra campos que no existen en el esquema.",
+		Errores: errores,
+	}
+}
