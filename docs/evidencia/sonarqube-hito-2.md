@@ -1,5 +1,8 @@
 # SonarQube del Hito 2
 
+La [medición actualizada de `main`](cobertura-main.md) incluye la cobertura
+global ampliada y el Quality Gate sobre el commit `974174e`.
+
 El **Quality Gate pasó** el 17 de diciembre de 2026 a las 18:20 (hora de Santiago).
 El análisis se ejecutó en Docker con SonarQube Community Build `26.11.0.134175`,
 en el proyecto `formularios` con el Quality Gate `DAS Hito 2 local`.
