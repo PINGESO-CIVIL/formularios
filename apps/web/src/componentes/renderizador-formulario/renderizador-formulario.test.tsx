@@ -213,6 +213,68 @@ describe("renderizador-formulario (Hito 1 y Hito 2)", () => {
     })
   })
 
+  test("conserva campos sin sección y toma los valores iniciales del esquema y el borrador", () => {
+    const version = {
+      ...VERSIONES_SIMULADAS[VERSION_ENCUESTA_ID],
+      esquema: {
+        type: "object",
+        required: ["cantidad"],
+        properties: {
+          cantidad: { type: "integer", default: 3 },
+          correo: { type: "string", format: "email", title: "Correo del esquema" },
+          confirmado: { type: "boolean", default: true },
+          notas: { type: "string" },
+        },
+      },
+      esquema_ui: {
+        secciones: [
+          { titulo: "Sin campos válidos", campos: ["borrado"] },
+          { titulo: "Datos", campos: ["borrado", "cantidad", "correo"] },
+        ],
+        campos: {
+          correo: { etiqueta: "Correo de contacto", ayuda: "Usa un correo vigente" },
+        },
+      },
+    }
+    const secciones = resolverSecciones(version)
+    expect(
+      secciones.map(({ titulo, campos }) => [titulo, campos.map(({ nombre }) => nombre)]),
+    ).toEqual([
+      ["Datos", ["cantidad", "correo"]],
+      [undefined, ["confirmado", "notas"]],
+    ])
+    expect(secciones[0].campos[0]).toMatchObject({ obligatorio: true, tipo: "numero" })
+    expect(secciones[0].campos[1]).toMatchObject({
+      etiqueta: "Correo de contacto",
+      descripcion: "Usa un correo vigente",
+    })
+    const esquema = leerEsquemaJson(version.esquema)
+    expect(
+      construirValoresIniciales(esquema, { cantidad: null, confirmado: false }),
+    ).toEqual({
+      cantidad: 3,
+      correo: "",
+      confirmado: false,
+      notas: "",
+    })
+    expect(
+      normalizarDatosEnvio(
+        { cantidad: "no numérico", confirmado: 0, notas: null },
+        esquema,
+      ),
+    ).toEqual({
+      confirmado: false,
+    })
+    const html = renderToStaticMarkup(
+      <VistaPreviaFormulario
+        formulario={FORMULARIOS_SIMULADOS[FORMULARIO_ENCUESTA_ID]}
+        version={version}
+      />,
+    )
+    expect(html).toContain('type="email"')
+    expect(html).toContain("Correo de contacto")
+  })
+
   test("aplicarErroresServidor asigna errores 422 a campos visibles y agrupa errores generales", () => {
     const asignados: Record<string, string> = {}
     const errorApi = new ErrorRespuestaAPI({

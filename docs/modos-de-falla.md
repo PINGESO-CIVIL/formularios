@@ -26,6 +26,14 @@ Las pruebas contra PostgreSQL real usan `internal/store/pruebapg`: crean una bas
 por prueba desde `TEST_DATABASE_URL`, aplican las migraciones goose y la eliminan al
 terminar. Sin esa variable se omiten.
 
+La [prueba del cliente de Usuarios y Roles](../apps/api/internal/externos/usuariosroles/contrato_test.go)
+cruza las rutas, cuerpos y respuestas tipadas con el contrato OpenAPI de PT6. Un
+transporte simulado verifica que una URL inválida o un editor que devuelve error
+impidan el envío y que las fallas de transporte, las respuestas truncadas y el
+JSON inválido se propaguen al llamador. Las [pruebas de MSW](../apps/web/src/mocks/handlers.test.ts)
+verifican que la demostración rechace ediciones tras publicar o enviar y
+devuelva problemas por campo al validar respuestas.
+
 ## 1. Disponibilidad, arranque, tiempos y zonas horarias
 
 | ID    | Regla / Ref.       | Falla                                                                                      | Qué la impide                                                                                                                                                                                                                                                                                                                                                                                | Cómo se verifica                                                                                                                                                                                                                                                                                                                                                                                                                                 | Estado |
