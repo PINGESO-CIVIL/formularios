@@ -208,3 +208,52 @@ func TestServicioFormulariosRechazaEsquemaUIInvalido(t *testing.T) {
 	assert.Contains(t, errores, "/esquema_ui/secciones/0/titulo")
 	assert.Contains(t, errores, "/esquema_ui/secciones/0/campos")
 }
+
+// MF-32: un borrador puede nombrar campos que aún no existen, pero no se puede publicar así.
+func TestPublicarRechazaEsquemaUIDesalineado(t *testing.T) {
+	ctx := context.Background()
+	svc := service.NuevoServicioFormularios(memoria.NuevoRepositorioFormularios())
+	form, err := svc.CrearFormulario(ctx, service.CrearFormularioEntrada{Nombre: "Prueba desalineado"})
+	require.NoError(t, err)
+	esquema := map[string]any{"type": "object", "properties": map[string]any{
+		"a": map[string]any{"type": "string"}, "b": map[string]any{"type": "boolean"},
+	}}
+	ver, err := svc.CrearVersion(ctx, service.CrearVersionEntrada{
+		FormularioID: form.ID,
+		Esquema:      esquema,
+		EsquemaUI: map[string]any{
+			"orden":     []any{"a", "x1"},
+			"secciones": []any{map[string]any{"titulo": "S", "campos": []any{"x2", "b"}}},
+			"campos": map[string]any{
+				"x3": map[string]any{"widget": "texto"},
+				"a":  map[string]any{"visible_si": map[string]any{"campo": "x4", "igual": true}},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	_, err = svc.PublicarVersion(ctx, form.ID, ver.ID, "")
+	errores := erroresDe(t, err)
+	assert.Len(t, errores, 4)
+	for _, puntero := range []string{
+		"/esquema_ui/orden/1", "/esquema_ui/secciones/0/campos/0",
+		"/esquema_ui/campos/x3", "/esquema_ui/campos/a/visible_si/campo",
+	} {
+		assert.Contains(t, errores, puntero)
+	}
+	sigue, err := svc.ObtenerVersion(ctx, form.ID, ver.ID)
+	require.NoError(t, err)
+	assert.Equal(t, service.EstadoVersionBorrador, sigue.Estado)
+
+	_, err = svc.EditarVersion(ctx, service.EditarVersionEntrada{
+		FormularioID: form.ID, VersionID: ver.ID, Esquema: esquema,
+		EsquemaUI: map[string]any{
+			"orden":  []any{"a", "b"},
+			"campos": map[string]any{"a": map[string]any{"visible_si": map[string]any{"campo": "b", "igual": true}}},
+		},
+	})
+	require.NoError(t, err)
+	publicada, err := svc.PublicarVersion(ctx, form.ID, ver.ID, "")
+	require.NoError(t, err)
+	assert.Equal(t, service.EstadoVersionPublicada, publicada.Estado)
+}

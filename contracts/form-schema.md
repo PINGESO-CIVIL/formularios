@@ -68,6 +68,8 @@ punteros desde `/esquema_ui`):
   `titulo`/`campos`/`descripcion` opcional, y `campos.<c>` con `widget`, `etiqueta`,
   `ayuda`, `marcador` y `visible_si: {campo, igual}`), manteniendo extensibilidad para
   claves adicionales del frontend.
+- Solo al publicar: cada campo nombrado en `orden`, `secciones`, `campos` y `visible_si`
+  debe existir en `properties` de `esquema`. Un borrador puede quedar a medio editar.
 
 **Datos de una respuesta** (errores 422 con punteros desde `/datos`, mensajes en español y
 sin repetir el valor enviado):
