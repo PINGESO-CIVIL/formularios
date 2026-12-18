@@ -21,24 +21,24 @@ Objetivo: dejar el repositorio y las evidencias listos para el **100 % de la rú
 
 ### María — Backend y modos de falla pendientes
 
-- [ ] **Cerrar `MF-32` (validación cruzada `esquema_ui` ↔ `esquema`):** validar en `internal/service/esquema_ui.go` que todo campo nombrado en `orden`, `secciones[].campos`, `campos` y `visible_si.campo` exista en `esquema.properties`, devolviendo `422` por puntero `/esquema_ui/...` + tests unitarios/HTTP.
-- [ ] **Cerrar `MF-06` (prueba dedicada de consultas lentas/timeout):** agregar prueba automatizada que simule consulta lenta y `/readyz` colgado verificando cancelación por deadline, pasando `MF-06` de `I` a `P`.
-- [ ] **Endurecimiento y justificación (Criterio 3):** fijar `MaxBodyBytes` (256 KiB) explícito en los 3 endpoints de escritura de `respuestas.go` y agregar la nota en [`docs/modos-de-falla.md`](modos-de-falla.md) explicando por qué `Idempotency-Key` no aplica al servicio actual (sin mutaciones externas ni cupos/dinero) y cómo las mutaciones propias ya son seguras ante reintentos.
+- [x] **Cerrar `MF-32` (validación cruzada `esquema_ui` ↔ `esquema`):** validar en `internal/service/esquema_ui.go` que todo campo nombrado en `orden`, `secciones[].campos`, `campos` y `visible_si.campo` exista en `esquema.properties`, devolviendo `422` por puntero `/esquema_ui/...` + tests unitarios/HTTP (PR #84, `974174e`).
+- [x] **Cerrar `MF-06` (prueba dedicada de consultas lentas/timeout):** agregar prueba automatizada que simule consulta lenta y `/readyz` colgado verificando cancelación por deadline, pasando `MF-06` de `I` a `P` (PR #84, `974174e`).
+- [x] **Endurecimiento y justificación (Criterio 3):** fijar `MaxBodyBytes` (256 KiB) explícito en los 3 endpoints de escritura de `respuestas.go` y agregar la nota en [`docs/modos-de-falla.md`](modos-de-falla.md) explicando por qué `Idempotency-Key` no aplica al servicio actual (sin mutaciones externas ni cupos/dinero) y cómo las mutaciones propias ya son seguras ante reintentos (PR #84, `974174e`).
 
 ### Diego — Evidencia SonarQube, Trivy, Gitleaks e higiene Git
 
-- [ ] **Actualizar evidencia de SonarQube al commit exacto presentado (`f22f267` o commit final):** re-ejecutar `docker compose -f docker-compose.sonar.yaml run --build --rm analisis`, actualizar [`docs/evidencia/sonarqube-hito-2.md`](evidencia/sonarqube-hito-2.md) y `sonarqube-hito-2.png`, y sincronizar ese enlace en la release `hito-2` y el issue `#31` (Criterio 5).
-- [ ] **Reunir evidencias de seguridad (Criterios 1 y 5):**
+- [x] **Actualizar evidencia de SonarQube al commit exacto presentado (`f22f267` y `main` `974174e` + `8ddd8ee`):** re-ejecutar `docker compose -f docker-compose.sonar.yaml run --build --rm analisis`, actualizar [`docs/evidencia/sonarqube-hito-2.md`](evidencia/sonarqube-hito-2.md), `sonarqube-hito-2.png` y [`docs/evidencia/cobertura-main.md`](evidencia/cobertura-main.md), y sincronizar ese enlace en la release `hito-2` y el issue `#31` (PR #86, `cb1ee37`, Criterio 5).
+- [x] **Reunir evidencias de seguridad (Criterios 1 y 5, PR #86 [`docs/evidencia/seguridad-hito-2.md`](evidencia/seguridad-hito-2.md)):**
   - Capturas/enlaces del run en verde (`seguridad` e `imagen`) mostrando `trivy fs`, `trivy image api:ci`, `trivy image web:ci` (0 HIGH/CRITICAL con fix) y `gitleaks` (0 hallazgos).
   - Captura rápida de `lefthook` + `gitleaks` bloqueando un secreto falso en un commit local.
   - Confirmar protección de `main` en `PINGESO-CIVIL/formularios` y alinear remotos locales a `PINGESO-CIVIL/formularios.git`.
 
 ### Francisca — Evidencia E2E en rojo, demo real y narrativa
 
-- [ ] **Empaquetar evidencia del _run en rojo_ del E2E (Criterio 4):** dejar captura o enlace del fallo contra `flujo_respuestas.golden.md` al quitar `WHERE estado = 'borrador'` (`200×10` y 12 registros de auditoría en vez de `200×1, 409×9` y 3 registros).
-- [ ] **Preparar guion y capturas de respaldo de funcionamiento real (Criterios 6, 7 y 8):**
-  - Capturas donde se vean **repositorio + commit**, `SELECT` real en PostgreSQL (`formularios`/`respuestas` + `auditoria` unidos por `request_id`), rechazo `403` (`MF-14`), y error RFC 9457 (`422`/`409`).
-  - Lámina de estado transparente (integrado vs mock, bloqueo con PT6 por catálogo de permisos y plan concreto hacia el Hito 3), ensayada para **≤ 10 minutos**.
+- [x] **Empaquetar evidencia del _run en rojo_ del E2E (Criterio 4):** captura del fallo en CI ([`e2e-rojo-ci-hito-2.png`](evidencia/e2e-rojo-ci-hito-2.png)) y diff contra `flujo_respuestas.golden.md` al quitar `WHERE estado = 'borrador'` (`200×10` y 12 registros de auditoría en vez de `200×1, 409×9` y 3 registros) en [`docs/evidencia/presentacion-hito-2.md`](evidencia/presentacion-hito-2.md) (PR #85).
+- [x] **Preparar guion y evidencia de respaldo de funcionamiento real (Criterios 6, 7 y 8):**
+  - Salidas reales verificables con **repositorio + commit**, `SELECT` real en PostgreSQL (`formularios`/`respuestas` + `auditoria` unidos por `request_id`), rechazo `403` (`MF-12`/`MF-14`), y error RFC 9457 (`422`/`409`) en [`docs/evidencia/presentacion-hito-2.md`](evidencia/presentacion-hito-2.md).
+  - Lámina de estado transparente (integrado vs mock, bloqueo con PT6 por catálogo de permisos y plan concreto hacia el Hito 3) y guion cronometrado para **≤ 10 minutos**.
 
 ---
 
