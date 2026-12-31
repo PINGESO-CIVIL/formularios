@@ -20,6 +20,13 @@ Ejecuta `pnpm --filter @pingeso-civil/formularios-ui dev` para abrir la web. Con
 
 ## Docker Compose
 
+El Compose local activa MSW por defecto. Para probar la web contra el backend,
+ejecuta `VITE_MOCKS=false docker compose up -d --build frontend`. La imagen web
+construida directamente desde el Dockerfile usa la API real por defecto. Vite fija
+el modo al compilar, así que debes reconstruir la imagen al cambiarlo.
+En modo real, selecciona un formulario del listado o introduce sus UUID. Las
+operaciones protegidas requieren una sesión válida.
+
 `docker compose up -d --build` arranca PostgreSQL, aplica las migraciones y levanta la
 API en `http://127.0.0.1:5141` y la web en `http://localhost:5140`. Si usas `.env`, completa
 los valores de `.env.example` y conserva las credenciales con que inicializaste cualquier

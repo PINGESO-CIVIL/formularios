@@ -1,8 +1,12 @@
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
+import { loadEnv } from "vite"
 import { defineConfig } from "vitest/config"
 import { fileURLToPath } from "node:url"
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // El único archivo público es el service worker de MSW.
+  publicDir:
+    loadEnv(mode, process.cwd(), "VITE_").VITE_MOCKS === "true" ? "public" : false,
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
@@ -24,4 +28,4 @@ export default defineConfig({
       ],
     },
   },
-})
+}))

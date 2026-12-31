@@ -11,13 +11,6 @@ import {
   RenderizadorFormulario,
   VistaPreviaFormulario,
 } from "@/componentes/renderizador-formulario/renderizador-formulario"
-import {
-  FORMULARIO_ENCUESTA_ID,
-  LISTA_FORMULARIOS_DEMO,
-  VERSION_BORRADOR_ENCUESTA_ID,
-  VERSION_ENCUESTA_ID,
-} from "@/mocks/datos-formularios"
-
 type NombreTemaDemo = "base" | "alterno"
 type VistaDemo = "renderizador" | "formularios" | "editor" | "respuestas"
 type PerfilPermisosDemo = "admin_completo" | "operador" | "solo_lectura"
@@ -46,18 +39,28 @@ const ESTILOS_TEMA_ALTERNO: CSSProperties = {
  * vía proxy `/api` (DAS §3). Compone `EditorVersion` con `VistaPreviaFormulario` por props
  * sin acoplar los microcomponentes entre sí. No se publica en `@pingeso-civil/formularios-ui`.
  */
-export function AppDesarrollo() {
-  const usaMocks = import.meta.env.VITE_MOCKS === "true"
+export function AppDesarrollo({
+  ejemplos,
+}: {
+  ejemplos?: typeof import("@/mocks/datos-formularios")
+}) {
+  const usaMocks = ejemplos !== undefined
   const [vista, setVista] = useState<VistaDemo>("renderizador")
   const [perfil, setPerfil] = useState<PerfilPermisosDemo>("admin_completo")
   const [seleccion, setSeleccion] = useState(
     usaMocks
-      ? { formularioId: FORMULARIO_ENCUESTA_ID, versionId: VERSION_ENCUESTA_ID }
+      ? {
+          formularioId: ejemplos.FORMULARIO_ENCUESTA_ID,
+          versionId: ejemplos.VERSION_ENCUESTA_ID,
+        }
       : { formularioId: FORMULARIO_SEED_ID, versionId: VERSION_SEED_ID },
   )
   const [editorDestino, setEditorDestino] = useState(
     usaMocks
-      ? { formularioId: FORMULARIO_ENCUESTA_ID, versionId: VERSION_BORRADOR_ENCUESTA_ID }
+      ? {
+          formularioId: ejemplos.FORMULARIO_ENCUESTA_ID,
+          versionId: ejemplos.VERSION_BORRADOR_ENCUESTA_ID,
+        }
       : { formularioId: FORMULARIO_SEED_ID, versionId: VERSION_SEED_ID },
   )
   const [tema, setTema] = useState<NombreTemaDemo>("base")
@@ -142,9 +145,9 @@ export function AppDesarrollo() {
             </div>
           </div>
 
-          {vista === "renderizador" ? (
+          {usaMocks && vista === "renderizador" ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-borde pt-3">
-              {LISTA_FORMULARIOS_DEMO.map(({ formulario, version }) => {
+              {ejemplos.LISTA_FORMULARIOS_DEMO.map(({ formulario, version }) => {
                 const activa =
                   formulario.id === seleccion.formularioId &&
                   version.id === seleccion.versionId
