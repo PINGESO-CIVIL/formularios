@@ -18,6 +18,12 @@ pnpm test:e2e:api
 
 Ejecuta `pnpm --filter @pingeso-civil/formularios-ui dev` para abrir la web. Con `VITE_MOCKS=true` la app inicia MSW en desarrollo. Para la API, levanta PostgreSQL con `docker compose up -d postgres` y ejecuta `make run` desde `apps/api`. La API expone salud en `/healthz`, disponibilidad en `/readyz` y métricas en `/metrics`.
 
+## Datos para la demo del Hito 3
+
+Con PT6 en desarrollo y Formularios conectado a su JWKS, sigue la
+[guía de preparación por API](docs/demo-hito-3.md). El comando crea una encuesta
+nueva y devuelve los UUID del formulario y de la versión publicada.
+
 ## Docker Compose
 
 El Compose local activa MSW por defecto. Para probar la web contra el backend,

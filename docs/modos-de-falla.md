@@ -163,3 +163,11 @@ prevención y verificación:
 | RN-FOR-10 | MF-29, MF-34, MF-40                      |
 | RN-FOR-11 | MF-30                                    |
 | RN-FOR-12 | MF-33                                    |
+
+## Preparación de la demo del Hito 3
+
+Si PT6 rechaza la emisión o devuelve un token vacío, el comando se detiene antes
+de crear datos. Si falla un POST, evita repetirlo automáticamente y conserva en
+la salida los identificadores confirmados para revisar el avance. Solo anuncia
+la publicación si la API confirma la misma versión en estado `publicada`.
+Las pruebas de `cmd/sembrar` cubren el flujo y los rechazos sin registrar el JWT.
