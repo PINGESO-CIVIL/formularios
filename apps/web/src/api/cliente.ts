@@ -180,6 +180,9 @@ export function extraerCampoDesdePuntero(puntero: string): string | null {
     return null
   }
 
+  // El editor muestra la ruta exacta, incluidos índices y escapes RFC 6901.
+  if (/^\/esquema(?:_ui)?(?:\/|$)/.test(limpio)) return limpio
+
   if (limpio.startsWith("/")) {
     const segmentos = limpio.slice(1).split("/").map(decodificarSegmentoPuntero)
     if (segmentos[0] === "datos") {

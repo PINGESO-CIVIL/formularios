@@ -149,7 +149,12 @@ describe("editor-version (issue #15)", () => {
         notas: "Inválido",
       }),
     ).rejects.toSatisfy(
-      (err: unknown) => err instanceof ErrorRespuestaAPI && err.estado === 422,
+      (err: unknown) =>
+        err instanceof ErrorRespuestaAPI &&
+        err.estado === 422 &&
+        extraerDetallesErrorEditor(err, "Respaldo").detalles.includes(
+          '/esquema/type: La raíz del esquema debe tener "type": "object".',
+        ),
     )
 
     // Guardado válido.
