@@ -10,7 +10,7 @@ COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts --filter @pingeso-civil/formularios-ui...
 COPY apps/web/ apps/web/
-ARG VITE_MOCKS=true
+ARG VITE_MOCKS=false
 ENV VITE_MOCKS=$VITE_MOCKS
 RUN pnpm --filter @pingeso-civil/formularios-ui build
 

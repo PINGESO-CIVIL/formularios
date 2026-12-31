@@ -85,6 +85,14 @@ la ruta completa de cada error de esquema. `cliente.test.ts` verifica que las ru
 se mantengan separadas y `editor-version.test.tsx` comprueba el detalle de un 422
 al guardar un borrador.
 
+### Formularios simulados en la web conectada a la API
+
+Si la app ofrece botones de demostración con MSW desactivado, envía UUID ficticios
+al backend. La app carga esos ejemplos solo al activar MSW. La prueba
+`app-desarrollo.test.tsx` comprueba ambas vistas. Al compilar con
+`VITE_MOCKS=false`, verifica que `dist` no incluya `mockServiceWorker.js` ni
+los UUID de los formularios simulados.
+
 ## 4. Información sensible, logs y seguridad del entorno
 
 | ID    | Regla / Ref.       | Falla                                                                                    | Qué la impide                                                                                                                                                                                                                                                                                                                                                                  | Cómo se verifica                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Estado |
