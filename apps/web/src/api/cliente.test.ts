@@ -22,6 +22,27 @@ describe("cliente API y parseo de errores RFC 9457 (Hito 2)", () => {
     expect(extraerCampoDesdePuntero("sin-formato")).toBeNull()
   })
 
+  test("conserva rutas distintas del esquema y su presentación en un 422", () => {
+    const error = parsearErrorAPI(
+      422,
+      {
+        errors: [
+          { location: "/esquema/type", message: "Tipo inválido" },
+          { location: "/esquema/properties/a~1b", message: "Campo inválido" },
+          { location: "/esquema_ui/orden/1", message: "Campo repetido" },
+        ],
+      },
+      "Esquema inválido",
+    )
+    expect(error.erroresPorCampo).toEqual({
+      "/esquema/type": "Tipo inválido",
+      "/esquema/properties/a~1b": "Campo inválido",
+      "/esquema_ui/orden/1": "Campo repetido",
+    })
+    expect(extraerCampoDesdePuntero("/esquema")).toBe("/esquema")
+    expect(extraerCampoDesdePuntero("/datos/esquema")).toBe("esquema")
+  })
+
   test("parsea un 422 con errores por campo, errores generales y conserva respuestaId", () => {
     const err = parsearErrorAPI(
       422,
