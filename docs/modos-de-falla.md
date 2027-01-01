@@ -171,3 +171,11 @@ de crear datos. Si falla un POST, evita repetirlo automáticamente y conserva en
 la salida los identificadores confirmados para revisar el avance. Solo anuncia
 la publicación si la API confirma la misma versión en estado `publicada`.
 Las pruebas de `cmd/sembrar` cubren el flujo y los rechazos sin registrar el JWT.
+
+### Integración de identidad y respuestas (MF-25 y MF-26)
+
+Con un JWT de PT6, un envío sin el campo obligatorio debe devolver 422 y dejar
+el borrador disponible para corregirlo. Tras el envío válido, un intento de
+edición debe devolver 409 y conservar los datos originales. La prueba
+`TestFlujoRespuestasPT6` relee el recurso después de cada rechazo y compara
+el recorrido con el golden de integración.
