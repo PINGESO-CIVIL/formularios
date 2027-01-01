@@ -11,12 +11,13 @@ import {
   RenderizadorFormulario,
   VistaPreviaFormulario,
 } from "@/componentes/renderizador-formulario/renderizador-formulario"
+import { NuevoFormulario } from "./nuevo-formulario"
+
 type NombreTemaDemo = "base" | "alterno"
-type VistaDemo = "renderizador" | "formularios" | "editor" | "respuestas"
+type VistaDemo = "renderizador" | "formularios" | "editor" | "respuestas" | "nuevo"
 type PerfilPermisosDemo = "admin_completo" | "operador" | "solo_lectura"
 
-const FORMULARIO_SEED_ID = "d3400000-0000-4000-8000-000000000001"
-const VERSION_SEED_ID = "d3400000-0000-4000-8000-000000000002"
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
 const PERMISOS_POR_PERFIL: Record<PerfilPermisosDemo, string[]> = {
   admin_completo: [
@@ -45,7 +46,7 @@ export function AppDesarrollo({
   ejemplos?: typeof import("@/mocks/datos-formularios")
 }) {
   const usaMocks = ejemplos !== undefined
-  const [vista, setVista] = useState<VistaDemo>("renderizador")
+  const [vista, setVista] = useState<VistaDemo>(usaMocks ? "renderizador" : "formularios")
   const [perfil, setPerfil] = useState<PerfilPermisosDemo>("admin_completo")
   const [seleccion, setSeleccion] = useState(
     usaMocks
@@ -53,7 +54,7 @@ export function AppDesarrollo({
           formularioId: ejemplos.FORMULARIO_ENCUESTA_ID,
           versionId: ejemplos.VERSION_ENCUESTA_ID,
         }
-      : { formularioId: FORMULARIO_SEED_ID, versionId: VERSION_SEED_ID },
+      : { formularioId: "", versionId: "" },
   )
   const [editorDestino, setEditorDestino] = useState(
     usaMocks
@@ -61,9 +62,14 @@ export function AppDesarrollo({
           formularioId: ejemplos.FORMULARIO_ENCUESTA_ID,
           versionId: ejemplos.VERSION_BORRADOR_ENCUESTA_ID,
         }
-      : { formularioId: FORMULARIO_SEED_ID, versionId: VERSION_SEED_ID },
+      : { formularioId: "", versionId: "" },
   )
   const [tema, setTema] = useState<NombreTemaDemo>("base")
+
+  const destino = vista === "editor" ? editorDestino : seleccion
+  const faltaDestino =
+    (vista === "editor" || vista === "renderizador") &&
+    (!UUID.test(destino.formularioId) || !UUID.test(destino.versionId))
 
   const permisos = PERMISOS_POR_PERFIL[perfil]
 
@@ -117,7 +123,7 @@ export function AppDesarrollo({
 
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-xs text-texto-suave">
-                <span>Permisos demo:</span>
+                <span>Permisos visuales de demo:</span>
                 <select
                   value={perfil}
                   onChange={(evento) =>
@@ -219,20 +225,32 @@ export function AppDesarrollo({
           ) : null}
         </section>
 
-        {vista === "renderizador" ? (
+        {faltaDestino ? (
+          <p role="status">
+            Selecciona una versión desde el listado o introduce los dos UUID completos.
+          </p>
+        ) : vista === "renderizador" ? (
           <RenderizadorFormulario
             urlBase=""
             formularioId={seleccion.formularioId}
             versionId={seleccion.versionId}
             permisos={permisos}
           />
+        ) : vista === "nuevo" ? (
+          <NuevoFormulario alCerrar={() => setVista("formularios")} />
         ) : vista === "formularios" ? (
           <ListadoFormularios
             urlBase=""
             permisos={permisos}
+            textos={{ editarVersion: "Ver versión publicada" }}
+            alCrear={usaMocks ? undefined : () => setVista("nuevo")}
             alResponder={(formulario, versionId) => {
               setSeleccion({ formularioId: formulario.id, versionId })
               setVista("renderizador")
+            }}
+            alCrearBorrador={(formulario, version) => {
+              setEditorDestino({ formularioId: formulario.id, versionId: version.id })
+              setVista("editor")
             }}
             alEditarVersion={(formulario, versionId) => {
               setEditorDestino({ formularioId: formulario.id, versionId })
@@ -245,6 +263,9 @@ export function AppDesarrollo({
             formularioId={editorDestino.formularioId}
             versionId={editorDestino.versionId}
             permisos={permisos}
+            alPublicar={(version) =>
+              setSeleccion({ formularioId: version.formulario_id, versionId: version.id })
+            }
             renderizarVistaPrevia={({ formulario, version }) => (
               <VistaPreviaFormulario formulario={formulario} version={version} />
             )}

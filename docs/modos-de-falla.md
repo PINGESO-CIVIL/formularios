@@ -171,3 +171,20 @@ de crear datos. Si falla un POST, evita repetirlo automáticamente y conserva en
 la salida los identificadores confirmados para revisar el avance. Solo anuncia
 la publicación si la API confirma la misma versión en estado `publicada`.
 Las pruebas de `cmd/sembrar` cubren el flujo y los rechazos sin registrar el JWT.
+
+### Navegador con sesión de PT6
+
+En una base nueva no existe necesariamente el UUID de la demo SQL. La vista real
+abre el listado y el editor recibe los UUID que devuelve la creación del borrador.
+La prueba Playwright de integración comprueba el rechazo sin sesión (401), la
+lectura con sesión de PT6, el rechazo de escritura sin permiso (403) y el flujo
+hasta encontrar la respuesta enviada en el listado. El perfil visual por sí solo
+no concede permisos de API.
+
+Al actualizar la caché tras guardar o publicar, el editor debe conservar la
+confirmación hasta que cambien la versión o los datos editados. Playwright
+verifica ambas confirmaciones antes de continuar con el envío.
+
+Al crear un formulario, la app conserva el nombre si la API responde 403 y
+muestra el rechazo. Solo vuelve al listado tras una creación confirmada o al
+cancelar. Se prueba con una cuenta de lectura y con permisos de administración.
