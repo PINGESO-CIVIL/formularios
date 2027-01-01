@@ -188,3 +188,10 @@ verifica ambas confirmaciones antes de continuar con el envío.
 Al crear un formulario, la app conserva el nombre si la API responde 403 y
 muestra el rechazo. Solo vuelve al listado tras una creación confirmada o al
 cancelar. Se prueba con una cuenta de lectura y con permisos de administración.
+### Integración de identidad y respuestas (MF-25 y MF-26)
+
+Con un JWT de PT6, un envío sin el campo obligatorio debe devolver 422 y dejar
+el borrador disponible para corregirlo. Tras el envío válido, un intento de
+edición debe devolver 409 y conservar los datos originales. La prueba
+`TestFlujoRespuestasPT6` relee el recurso después de cada rechazo y compara
+el recorrido con el golden de integración.
