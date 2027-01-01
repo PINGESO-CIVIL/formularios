@@ -11,11 +11,12 @@ test("la app de desarrollo muestra el título y los formularios genéricos de de
   expect(html).toContain("Consentimiento informado")
 })
 
-test("la API real permite indicar UUID sin ofrecer formularios simulados", () => {
+test("la API real comienza en el listado sin depender de una encuesta precargada", () => {
   const html = renderToStaticMarkup(<AppDesarrollo />)
   expect(html).toContain("API real")
-  expect(html).toContain("Formulario ID (UUID)")
-  expect(html).toContain("Versión ID (UUID)")
+  expect(html).toContain("Nuevo formulario")
+  expect(html).toContain("Cargando formularios...")
+  expect(html).not.toContain("Formulario ID (UUID)")
   for (const { formulario } of ejemplos.LISTA_FORMULARIOS_DEMO) {
     expect(html).not.toContain(formulario.nombre)
   }

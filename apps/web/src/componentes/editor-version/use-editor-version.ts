@@ -171,8 +171,11 @@ export function useEditorVersion({
     setHayCambios(false)
     setErrorServidor(null)
     setErroresDetalle([])
-    setMensajeEstado(null)
   }, [consulta.data])
+
+  useEffect(() => {
+    setMensajeEstado(null)
+  }, [urlBase, formularioId, versionId])
 
   const esquemaParseado = useMemo(
     () => parsearObjetoJson(textoEsquema, "El esquema"),
